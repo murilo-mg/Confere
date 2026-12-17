@@ -6,7 +6,7 @@ Versão 0.1 do plano — 17 de dezembro de 2026. Base de pesquisa em [PESQUISA.m
 
 **Objetivo:** reduzir o tempo e os erros de uma conferência administrativa recorrente entre arquivos, mantendo cada resultado verificável por uma pessoa.
 
-**Hipótese de valor:** quando os arquivos chegam com colunas, formatos e nomenclaturas diferentes, uma ferramenta que organiza a comparação e entrega uma fila de exceções com evidências economiza trabalho de cópia, busca, fórmula e revisão. A hipótese precisa ser medida em tarefas reais; a existência do problema e a disposição para usar o produto ainda não foram verificadas.
+**Hipótese de valor:** uma rotina administrativa específica pode envolver trabalho manual repetido para interpretar formatos, comparar registros e investigar exceções. Um fluxo que exibe as regras e as fontes pode reduzir esse trabalho. Isso ainda é hipótese: pesquisa geral não identifica a rotina do irmão nem demonstra vantagem sobre as ferramentas já disponíveis.
 
 **Pessoa inicial:** profissional administrativo que recebe planilhas de áreas ou fornecedores diferentes, compara registros e entrega um relatório ou uma planilha consolidada. O irmão do criador será o primeiro contato de descoberta, sujeito à permissão dele e às regras da empresa para uso de dados.
 
@@ -14,7 +14,7 @@ Versão 0.1 do plano — 17 de dezembro de 2026. Base de pesquisa em [PESQUISA.m
 
 ## 2. Primeiro caso de uso
 
-Hipótese inicial: conferir uma relação de pedidos ou lançamentos contra outra relação de notas, pagamentos ou entregas. O fluxo exato será escolhido após observar o trabalho real.
+Hipótese de descoberta: observar três execuções de tarefas recorrentes e escolher a que combine frequência, custo de erro e repetibilidade. Conferir pedidos contra notas, pagamentos ou entregas é apenas um exemplo; não será assumido como tarefa do usuário.
 
 Exemplo fictício: `pedidos_dezembro.xlsx` contém número, fornecedor, data e valor previsto; `notas_recebidas.csv` contém número da nota, referência do pedido, fornecedor, data e valor cobrado. O Confere deve encontrar pedidos sem nota, notas sem pedido, duplicidades e diferenças de valor. Para cada item, registra a regra e a origem das informações.
 
@@ -25,7 +25,7 @@ Exemplo fictício: `pedidos_dezembro.xlsx` contém número, fornecedor, data e v
 - A pessoa conclui a conferência de ponta a ponta com os próprios arquivos e sem ajuda do desenvolvedor na segunda execução.
 - Consegue identificar a origem de qualquer valor do relatório em até dois cliques na interface ou pelas colunas de proveniência do arquivo exportado.
 - Nenhuma correspondência ambígua é aceita sem revisão. Nenhum valor sem base confiável entra em soma como se fosse zero.
-- Medimos tempo total incluindo preparação, revisão e correções, comparado ao processo atual. Meta inicial de descoberta: reduzir pelo menos 30% desse tempo em três tarefas recorrentes, mantendo ou melhorando a correção. A meta é hipótese, não previsão.
+- Medimos tempo total incluindo preparação, revisão e correções, comparado ao processo atual. Não fixar uma meta percentual antes da linha de base; reportar diferenças por tarefa e incerteza quando houver amostra suficiente.
 - O usuário declara que usaria a ferramenta na próxima ocorrência da tarefa e consegue apontar ao menos um ganho concreto.
 
 ## 3. Fluxo de produto
@@ -41,7 +41,7 @@ flowchart LR
   G --> H[Salvar procedimento para próximo período]
 ```
 
-1. **Importar:** arrastar dois ou mais arquivos. Mostrar nome, tamanho, abas, linhas estimadas, possíveis fórmulas e erros de leitura. O original permanece intacto.
+1. **Importar:** carregar os arquivos necessários à tarefa observada. Mostrar nome, tamanho, abas, linhas estimadas, possíveis fórmulas e erros de leitura. O original permanece intacto.
 2. **Selecionar dados:** mostrar prévia de cada aba e sugerir o cabeçalho e o intervalo de dados. A pessoa pode corrigir. Não esconder abas ou regiões descartadas.
 3. **Mapear campos:** indicar qual coluna representa identificador, data, valor e outras chaves. Mostrar exemplos e tipo lido; impedir que um CNPJ com zero inicial vire número.
 4. **Definir comparação:** propor chaves, tolerância e tratamento de repetidos em linguagem simples. Mostrar uma versão estruturada da regra e exemplos de pares que ela encontraria.
@@ -148,7 +148,7 @@ Esse JSON é ilustrativo; o esquema e os nomes exatos serão fixados na implemen
 | --- | --- | --- |
 | Leitura | Proporção de regiões/linhas lidas e tipos corretos | Todos os casos do conjunto de regressão passam; avisos para dados não interpretados |
 | Mapeamento | Acerto por campo e por tarefa completa | Melhor que baseline manual assistido em tempo, sem aumentar erro crítico |
-| Pareamento | Precisão de correspondências aceitas automaticamente; recall de candidatos | Nenhum falso par automático no conjunto de aceitação; casos incertos ficam pendentes |
+| Pareamento | Falsos pares, pares encontrados e ambiguidade por regra | Conjunto de aceitação não deve conter falsos pares para regras exatas suportadas; casos aproximados ficam pendentes |
 | Cálculo | Igualdade de valores, diferenças e totais com gabarito decimal | 100% no conjunto de aceitação para regras suportadas |
 | Proveniência | Resultado com fonte e regra completas | 100% dos resultados exportados |
 | Plano de IA | Taxa de plano válido, correções humanas e recusas corretas | Nenhuma operação fora da lista executada; ganho de tempo demonstrado |
@@ -160,7 +160,7 @@ Não usar apenas “acurácia média” para lançar: falso pareamento de valore
 
 ```mermaid
 flowchart TB
-  UI[Interface local no navegador] --> API[API local]
+  UI[Interface a escolher] --> API[Aplicação]
   API --> I[Leitor e inventário]
   I --> P[Modelo de origem e proveniência]
   P --> R[Motor determinístico de regras]
@@ -169,10 +169,10 @@ flowchart TB
   API --> A[Assistente opcional de plano]
   A --> V[Validador de esquema e permissões]
   V --> R
-  M[(SQLite: perfis, execuções e decisões)] --- API
+  M[(Persistência opcional)] --- API
 ```
 
-**Proposta de implementação:** Python no núcleo; `openpyxl` para inspeção de `.xlsx` e escrita de relatórios com referências; parser CSV explícito; `Decimal` para dinheiro; SQLite para perfis e histórico; API local (por exemplo, FastAPI) e interface web simples. Para arquivos maiores, testar DuckDB como motor de junção/agregação, mantendo conversão explícita de tipos e proveniência. A escolha definitiva depende de um benchmark com arquivos piloto. Não usar a inferência automática de tipos do DuckDB como fonte de verdade para dinheiro ou identificadores.
+**Proposta a validar:** Python no núcleo; `openpyxl` para inspeção de `.xlsx` e escrita de relatórios com referências; parser explícito para formatos realmente observados; `Decimal` para valores monetários se fizerem parte da tarefa; persistência local apenas se o usuário precisar reusar regras/histórico. Interface local de navegador é uma opção, não decisão fechada. Para arquivos grandes, testar DuckDB como motor de junção/agregação, com conversão explícita de tipos e proveniência. Decidir com base nos arquivos e no ambiente do piloto.
 
 O manifesto guarda valores monetários como strings decimais exatas. No `.xlsx`, exibir valores numéricos para uso normal e também uma representação exata verificável quando a conversão do formato puder perder precisão; testar valores nos limites adotados. O arquivo exportado é uma apresentação do resultado, enquanto o manifesto e as regras versionadas são a referência para reprodução.
 
@@ -186,12 +186,12 @@ confere/
   assistant/    # sugestões, plano tipado e validação
   review/       # decisões humanas e histórico
   export/       # planilha, manifesto e proteção de texto
-  api/          # interface local
+  api/          # camada de interface, se necessária
 tests/          # fixtures sintéticos e gabaritos
 docs/           # pesquisa, decisões e especificações
 ```
 
-**Versão inicial local:** servidor vinculado a `127.0.0.1`, sem conta, sem sincronização e sem telemetria de conteúdo. Para uso por equipe, autenticação, isolamento entre usuários, auditoria e hospedagem passam a ser uma etapa separada.
+**Privacidade inicial:** usar arquivos sintéticos/anonimizados até confirmar permissão e ambiente. Se a política autorizar um protótipo local, vincular o servidor a `127.0.0.1` e não registrar conteúdo. Se a instalação local for impraticável, reavaliar arquitetura antes de implementar nuvem ou sincronização.
 
 ## 8. Segurança e privacidade
 
@@ -214,7 +214,7 @@ Estimativas em semanas de trabalho concentrado de uma pessoa; ajustar após desc
 
 | Marco | Duração estimada | Entrega | Condição para avançar |
 | --- | --- | --- | --- |
-| 0. Descoberta | 1–2 | Três tarefas observadas, formatos inventariados, caso inicial escolhido, medida do tempo atual | Problema recorrente e saída desejada descritos por usuário real |
+| 0. Descoberta | 1–2 | Três execuções observadas, classes de erro/retrabalho, formatos inventariados, alternativas existentes e linha de base | Problema recorrente e saída desejada descritos por usuário; decisão de continuar, mudar ou encerrar a hipótese |
 | 1. Núcleo sem IA | 2–3 | Leitura de `.xlsx`/`.csv`, mapeamento manual, comparação exata, cálculos e relatório com origem | Gabaritos e invariantes passam; usuário entende um relatório |
 | 2. Revisão e perfis | 2–3 | Interface local, fila de ambíguos, decisões e reuso de regras | Segunda execução sem ajuda; nenhum par ambíguo automático |
 | 3. IA assistiva | 2–3 | Sugestão de mapeamento e plano tipado com prévia e validação | Melhora tempo/acerto contra marco 2; testes de injeção passam |
