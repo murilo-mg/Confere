@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "profile_id": "pedidos-notas",
+  "version": 1,
+  "name": "Pedidos e notas (exemplo sintético)",
+  "cardinality": "1:1",
+  "left": {"format": "csv", "csv": {"encoding": "utf-8", "delimiter": ";"}, "last_column": 3},
+  "right": {"format": "csv", "csv": {"encoding": "utf-8", "delimiter": ";"}, "last_column": 3},
+  "keys": [
+    {"left": {"index": 1, "header": "Pedido"}, "right": {"index": 1, "header": "Referencia"}}
+  ],
+  "comparisons": [
+    {
+      "rule_id": "valor",
+      "left": {"index": 2, "header": "Valor previsto"},
+      "right": {"index": 2, "header": "Valor cobrado"},
+      "kind": "decimal",
+      "absolute_tolerance": "0.01",
+      "decimal_locale": "pt-BR"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "input_rows_left": 5,
+  "input_rows_right": 5,
+  "groups": [
+    {"key": ["0001", "A"], "status": "matched", "left_rows": [2], "right_rows": [2], "difference": "0", "difference_days": 0},
+    {"key": ["0001", "B"], "status": "divergent", "left_rows": [3], "right_rows": [3], "difference": "1", "difference_days": 0},
+    {"key": ["0002", "A"], "status": "divergent", "left_rows": [4], "right_rows": [4], "difference": "0", "difference_days": 1},
+    {"key": ["0003", "A"], "status": "only_left", "left_rows": [5], "right_rows": []},
+    {"key": ["0004", "A"], "status": "matched", "left_rows": [6], "right_rows": [5], "difference": "0", "difference_days": 0},
+    {"key": ["0005", "A"], "status": "only_right", "left_rows": [], "right_rows": [6]}
+  ],
+  "valid_pair_totals": {"left": "15", "right": "16", "difference": "1", "pairs": 4}
+}

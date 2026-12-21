@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "day-*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.15"
+          python-version: ${{ matrix.python-version }}
+          enable-cache: false
+      - run: uv sync --locked --all-groups
+      - run: uv audit --locked
+        if: matrix.python-version == '3.12'
+      - run: uv run --locked --all-groups ruff check confere scripts tests
+      - run: uv run --locked --all-groups ruff format --check confere scripts tests
+      - run: uv run --locked --all-groups python -m pytest -q --cov=confere --cov-branch --cov-report=term-missing --cov-fail-under=80
+      - run: uv run --locked --all-groups python -m confere validate profile examples/pedidos_notas/profile.json
+      - run: uv run --locked --all-groups python -m confere validate profile examples/estoque/profile.json

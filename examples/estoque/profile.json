@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "profile_id": "estoque",
+  "name": "Contagem física e sistema (exemplo sintético)",
+  "left": {"format": "csv", "csv": {"delimiter": ";"}, "last_column": 4},
+  "right": {"format": "csv", "csv": {"delimiter": ";"}, "last_column": 4},
+  "keys": [
+    {"left": {"index": 1, "header": "SKU"}, "right": {"index": 1, "header": "Produto"}},
+    {"left": {"index": 2, "header": "Local"}, "right": {"index": 2, "header": "Deposito"}}
+  ],
+  "comparisons": [
+    {"rule_id": "quantidade", "kind": "decimal", "left": {"index": 3, "header": "Quantidade"},
+     "right": {"index": 3, "header": "Saldo"}, "absolute_tolerance": "0", "decimal_locale": "pt-BR"},
+    {"rule_id": "data", "kind": "date", "left": {"index": 4, "header": "Data"},
+     "right": {"index": 4, "header": "Atualizacao"}, "date_format": "%d/%m/%Y", "tolerance_days": 0}
+  ]
+}

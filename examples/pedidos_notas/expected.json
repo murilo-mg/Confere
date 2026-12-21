@@ -1,0 +1,14 @@
+{
+  "input_rows_left": 6,
+  "input_rows_right": 7,
+  "groups": [
+    {"key": ["001"], "status": "matched", "left_rows": [2], "right_rows": [2], "difference": "0.00"},
+    {"key": ["002"], "status": "divergent", "left_rows": [3], "right_rows": [3], "difference": "25.00"},
+    {"key": ["003"], "status": "only_left", "left_rows": [4], "right_rows": []},
+    {"key": ["004"], "status": "duplicate", "left_rows": [5], "right_rows": [4, 5]},
+    {"key": ["005"], "status": "only_right", "left_rows": [], "right_rows": [6]},
+    {"key": ["006"], "status": "invalid", "left_rows": [6], "right_rows": [7]},
+    {"key": ["007"], "status": "matched", "left_rows": [7], "right_rows": [8], "difference": "0.00"}
+  ],
+  "valid_pair_totals": {"left": "1450.00", "right": "1475.00", "difference": "25.00", "pairs": 3}
+}
