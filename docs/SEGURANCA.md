@@ -1,7 +1,7 @@
 # Segurança e privacidade — piloto privado
 
-O usuário pretende usar a aplicação pela internet, mas o Dia 1 não implementa
-upload, login nem armazenamento de arquivos reais. **Não publicar dados reais
+O usuário pretende usar a aplicação pela internet, mas o Dia 2 implementa apenas ingestão local,
+sem upload, login nem armazenamento remoto de arquivos reais. **Não publicar dados reais
 ou habilitar upload remoto até cumprir as portas de segurança abaixo.**
 
 A revisão do Dia 1 aplica cabeçalhos defensivos à página de estado, desativa
@@ -23,6 +23,34 @@ portas de autenticação, ingestão, isolamento ou operação descritas abaixo.
 | Retenção excessiva | Exclusão explícita; expiração automática por execução; perfis separados; política de backup e eliminação verificáveis. | Após exclusão ou expiração não há downloads nem acesso por outra sessão. |
 | Dependência comprometida | uv.lock, CI sem permissões de escrita, ações fixadas por SHA, auditoria de dependências e revisão de atualização. | CI verde, inventário e vulnerabilidades relevantes tratados. |
 
+## Controles locais implementados no Dia 2
+
+- Arquivos regulares limitados em bytes, sem extração ZIP ou execução de
+  Office, links ou fórmulas; snapshots imutáveis em memória e verificação
+  pontual de identidade/hash ao final. Symlink final e FIFO rejeitados no Linux;
+  não é sandbox de caminhos para upload.
+- Allowlist de partes e relações OOXML internas, limites de ZIP e XML,
+  descompressão via zipfile com verificações de leitura/CRC; metadados e formatos
+  ambíguos recusados. Não é validador forense completo de ZIP ou OOXML.
+- defusedxml com DTD/entidades/recursos externos proibidos; quantidade de
+  elementos, profundidade, atributos, partes, tabelas de strings e células
+  limitadas. Escopo deliberadamente menor que Excel.
+- CLI padrão sem valores de células em prévia, diagnósticos sem conteúdo
+  das células. Nomes de arquivo/aba, hash e coordenadas continuam presentes;
+  não são apropriados para logs públicos. `--show-values` é local e explícito.
+
+Na revisão, validação preliminar do diretório central ZIP32 limita a quantidade
+de entradas antes de instanciar ZipFile; contratos JSON também usam leitura
+regular limitada. Limites adicionais: 16 milhões de caracteres decodificados
+por arquivo, 1 milhão de valores mapeados e 32 milhões de caracteres mapeados
+somados por execução, inclusive reaproveitamento de uma coluna por regras.
+O valor efetivamente lido por ZipExtFile não constitui auditoria completa do
+stream comprimido; controles de isolamento e timeout continuam essenciais.
+
+O parser foi testado localmente com corpus sintético hostil, mas os limites
+não substituem isolamento de processo, timeout, controle de concorrência, quotas
+de rede/disco, autenticação ou autorização. Esses controles continuam obrigatórios.
+
 ## Dados e operação
 
 - Usar exclusivamente exemplos sintéticos ou anonimizados até autorização da empresa.
@@ -34,10 +62,13 @@ portas de autenticação, ingestão, isolamento ou operação descritas abaixo.
   Exportações do usuário ficam sob responsabilidade dele. Backups de dados
   temporários não devem ser ativados por padrão. A política precisa ser aceita.
 - Nenhuma API de LLM, telemetria de conteúdo ou serviço público de compartilhamento.
-- Limites iniciais candidatos: 10 MiB/arquivo, 50 mil registros/origem, 100
+- Limites padrão do leitor local: 10 MiB/arquivo, 50 mil registros/origem, 100
   colunas/região, 1 milhão de células selecionadas no total, ZIP expandido até 100 MiB
-  e 2 mil partes. Ainda precisam ser aplicados e medidos no parser. Esses limites
-  não são garantia de capacidade ou proteção contra todos os ataques.
+  e 2 mil partes. Além disso, varredura de até 100 mil linhas e 256 colunas por
+  aba/CSV, 1 milhão de células observadas por aba/CSV, 3 milhões de elementos XML
+  na validação inicial por pacote, 32 MiB por parte XML e 4 MiB por metadado.
+  Há limites adicionais de estrutura XML e strings. Esses limites não são
+  garantia de capacidade nem proteção contra todos os ataques.
 - A rota /healthz é deliberadamente sem dados de usuário. O servidor de desenvolvimento
   deve ser iniciado em 127.0.0.1. Demo pública sem documentos fornecidos por terceiros.
 

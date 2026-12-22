@@ -1,4 +1,4 @@
-"""Limites iniciais do contrato, ainda não aplicados a uploads no Dia 1."""
+"""Limites de ingestão local; upload remoto não está habilitado."""
 
 import os
 from dataclasses import dataclass
@@ -24,6 +24,14 @@ class Limits:
     max_cells_per_run: int = 1_000_000
     max_zip_uncompressed_bytes: int = 100 * 1024 * 1024
     max_zip_entries: int = 2_000
+    max_scan_rows: int = 100_000
+    max_scan_columns: int = 256
+    max_scan_cells: int = 1_000_000
+    max_xml_elements: int = 3_000_000
+    max_xml_part_bytes: int = 32 * 1024 * 1024
+    max_decoded_chars_per_file: int = 16_000_000
+    max_mapped_values_per_run: int = 1_000_000
+    max_mapped_chars_per_run: int = 32_000_000
 
     def __post_init__(self) -> None:
         for name in self.__dataclass_fields__:

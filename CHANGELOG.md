@@ -13,4 +13,18 @@
 - Cabeçalhos HTTP, auditoria de dependências, piso de cobertura e regressões.
 - Manual de desenvolvimento, auditoria documentada e plano de ingestão do Dia 2.
 
+### Dia 2 — 22/12/2026: ingestão e normalização
+- Inspeção de CSV/XLSX local, tipos, referências e verificação de originais.
+- Leitor OOXML tabular restrito, controles de ZIP/XML e preservação decimal.
+- Dialeto explícito, normalização tipada, validação de região, contagens e pendências.
+- CLI inspect/prepare e exemplos XLSX com perfis, testes hostis, ensaio de recursos,
+  documentação e pesquisa atualizadas. Comparação ainda não implementada.
+
+### Dia 2 — revisão antes do push
+- Política explícita de unidades/formatos, filtros ativos e células ocultas.
+- Chaves com controles invisíveis e caches textuais órfãos ficam pendentes.
+- Limites de conteúdo lógico/mapeamentos, preflight ZIP32 e leitura regular de JSON.
+- Compatibilidade com declarações MIME inertes/estilo General customizado do Calc,
+  regressões e ensaio opcional com LibreOffice.
+
 Sem versão implantada. A primeira versão utilizável depende dos próximos dias.

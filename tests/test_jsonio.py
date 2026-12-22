@@ -38,3 +38,19 @@ def test_cli_validate_and_schema(capsys) -> None:
     assert "Contrato válido" in capsys.readouterr().out
     assert main(["schema", "manifest"]) == 0
     assert json.loads(capsys.readouterr().out)["title"] == "Manifest"
+
+
+def test_nonregular_contract_refused(tmp_path):
+    import os
+
+    from confere.domain.jsonio import read_contract
+    from confere.localio import LocalReadError
+
+    path = tmp_path / "fifo.json"
+    os.mkfifo(path)
+    with pytest.raises(LocalReadError, match="arquivo regular"):
+        read_contract(Profile, path, max_bytes=PROFILE_BYTES)
+    link = tmp_path / "link.json"
+    link.symlink_to(PROFILE)
+    with pytest.raises(LocalReadError):
+        read_contract(Profile, link, max_bytes=PROFILE_BYTES)

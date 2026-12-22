@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import json
 from pathlib import Path
 
 import xlsxwriter
@@ -25,6 +26,16 @@ def generate(destination: Path) -> None:
                 for column_index, value in enumerate(row):
                     if value:
                         sheet.write_string(row_index, column_index, value)
+
+    for profile_path in sorted((ROOT / "examples").glob("*/profile.json")):
+        profile = json.loads(profile_path.read_text(encoding="utf-8"))
+        for side in ("left", "right"):
+            layout = profile[side]
+            layout.pop("csv", None)
+            layout.update(format="xlsx", sheet="Dados", header_row=3, first_data_row=4)
+        (destination / f"{profile_path.parent.name}_profile.json").write_text(
+            json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
 
 
 if __name__ == "__main__":

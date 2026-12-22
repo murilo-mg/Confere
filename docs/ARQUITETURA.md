@@ -14,12 +14,15 @@ flowchart LR
   S --> T[Área temporária por execução]
 ```
 
-O servidor do Dia 1 tem apenas estado básico. A arquitetura acima é o alvo,
+O servidor do Dia 2 continua com apenas estado básico; a ingestão existe
+como módulo local independente de HTTP. A arquitetura acima é o alvo,
 não uma topologia já implantada. O núcleo não depende de HTTP, sessão ou banco.
 
 - **Domínio:** contratos v1, tuplas imutáveis e objetos congelados, sem operações livres.
 - **Ingestão:** arquivo imutável identificado por hash, seleção de região confirmada,
-  valores brutos, estados, referências e validação de formato. Nenhum cálculo nesta camada.
+  valores brutos, estados, referências e validação de formato. Implementado em
+  `confere/ingest`: snapshot, leitor CSV, leitor OOXML restrito, normalização
+  e pipeline. Nenhuma comparação nesta camada.
 - **Motor:** índices por tuplas de chave, cardinalidade 1:1 e comparações tipadas.
   Gera resultado para cada grupo de chave ou registro inválido sem chave.
 - **Serviços:** execução, autorização, limites, estado, perfil e revisão.
@@ -67,10 +70,32 @@ não uma topologia já implantada. O núcleo não depende de HTTP, sessão ou ba
 - Revisão representa ação humana separada; o vínculo a uma execução/resultado
   e a identidade do autor será garantido na camada de serviço.
 
+## Fronteira de ingestão implementada
+
+`inspect_path` verifica estrutura e devolve metadados e prévia limitada.
+`open_pair` abre snapshots, examina as duas fontes, valida perfil/regiões e
+oferece `PreparedRegion.rows()` de passagem única ao consumidor. Cada `PreparedRow` guarda
+`RecordRef`, células brutas de toda região, tupla de chave canônica (ou None)
+e campos normalizados identificados por regra. O consumidor precisa terminar
+ambas as iterações e sair com sucesso do contexto, inclusive verificação final
+dos originais, antes de persistir ou divulgar qualquer resultado.
+`prepare_pair` é apenas uma sumarização desse fluxo, não um manifesto.
+
+O parser XLSX não é um renderizador: o campo opcional `stored_value` mantém
+o lexema XML aplicável (por exemplo, serial de data ou número armazenado);
+`text` representa a interpretação bruta decodificada, não o texto visual no Excel.
+Não executa fórmulas; cache não aceito. Rejeita construções fora do subconjunto.
+A política mantém a origem e a normalização separadas e privilegia recusa
+explícita sobre aceitação ambígua. A revisão limita o custo lógico de strings
+compartilhadas e mapeamentos repetidos, recusa seleções ocultas e torna explícita
+a política de unidade/formato numérico. Ver [revisão](REVISAO_DIA_2.md).
+
 ## Planejamento de testes
 
 Os gabaritos versionados são independentes da implementação do motor. Testes
 do Dia 1 conferem contratos, estrutura e cálculos simples dos exemplos; não
-testam uma ingestão ou comparação ainda inexistente. O corpus será ampliado
+testam ingestão ou comparação por si só. Testes do Dia 2 agora exercitam
+a ingestão local e seus resultados canônicos em CSV/XLSX; a comparação integral
+ainda aguarda o motor. O corpus será ampliado
 por famílias de layout, com um conjunto de validação não usado para ajuste
 de sugestões. A implantação exige teste de ponta a ponta independente.

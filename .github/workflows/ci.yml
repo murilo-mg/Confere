@@ -39,3 +39,6 @@ jobs:
       - run: uv run --locked --all-groups python -m pytest -q --cov=confere --cov-branch --cov-report=term-missing --cov-fail-under=80
       - run: uv run --locked --all-groups python -m confere validate profile examples/pedidos_notas/profile.json
       - run: uv run --locked --all-groups python -m confere validate profile examples/estoque/profile.json
+      - run: uv run --locked python -m confere prepare examples/pedidos_notas/profile.json --left examples/pedidos_notas/pedidos.csv --right examples/pedidos_notas/notas.csv --preview 0
+      - run: uv run --locked --all-groups python scripts/generate_xlsx_examples.py
+      - run: uv run --locked python -m confere prepare data/examples/estoque_profile.json --left data/examples/estoque_contagem.xlsx --right data/examples/estoque_sistema.xlsx --preview 0

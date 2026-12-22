@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from confere.domain.contracts import Contract
+from confere.localio import read_regular
 
 PROFILE_BYTES = 256 * 1024
 MANIFEST_BYTES = 64 * 1024 * 1024
@@ -34,6 +35,5 @@ def validate_json[Model: Contract](model: type[Model], raw: bytes, *, max_bytes:
 
 
 def read_contract[Model: Contract](model: type[Model], path: Path, *, max_bytes: int) -> Model:
-    with path.open("rb") as stream:
-        raw = stream.read(max_bytes + 1)
+    raw, _ = read_regular(path, max_bytes)
     return validate_json(model, raw, max_bytes=max_bytes)

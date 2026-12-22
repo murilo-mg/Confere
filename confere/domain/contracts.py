@@ -344,11 +344,16 @@ class RawCell(Contract):
     kind: RawKind
     text: Annotated[str, Field(max_length=MAX_CELL_TEXT)] | None
     number_format: Annotated[str, Field(max_length=1024)] | None = None
+    stored_value: Annotated[str, Field(max_length=MAX_CELL_TEXT)] | None = None
 
     @model_validator(mode="after")
     def validate_raw(self) -> Self:
         if self.ref.record.format is FileFormat.CSV:
-            if self.kind not in (RawKind.TEXT, RawKind.BLANK) or self.number_format is not None:
+            if (
+                self.kind not in (RawKind.TEXT, RawKind.BLANK)
+                or self.number_format is not None
+                or self.stored_value is not None
+            ):
                 raise ValueError("CSV contém texto bruto, não tipos ou formatos Excel")
         if self.kind is RawKind.BLANK:
             if self.text not in (None, ""):

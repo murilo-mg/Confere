@@ -80,3 +80,33 @@ def test_xlsx_fixture_preserves_text_and_offset_header(tmp_path: Path) -> None:
         assert sheet["A4"].data_type == "s"
     finally:
         book.close()
+
+
+@pytest.mark.parametrize("name", list(CASES))
+def test_prepare_csv_xlsx_same_normalized_values(name: str, tmp_path: Path) -> None:
+    from confere.ingest.pipeline import open_pair, prepare_pair
+
+    generate(tmp_path)
+    directory = ROOT / "examples" / name
+    csv_profile = Profile.model_validate_json((directory / "profile.json").read_bytes())
+    xlsx_profile = Profile.model_validate_json((tmp_path / f"{name}_profile.json").read_bytes())
+    csv_paths = tuple(directory / filename for filename in CASES[name])
+    xlsx_paths = tuple(tmp_path / f"{name}_{Path(filename).stem}.xlsx" for filename in CASES[name])
+
+    def collect(profile, paths):
+        with open_pair(profile, *paths) as (left, right):
+            return list(left.rows()), list(right.rows())
+
+    csv_rows = collect(csv_profile, csv_paths)
+    xlsx_rows = collect(xlsx_profile, xlsx_paths)
+    golden = json.loads((directory / "expected.json").read_text())
+    for idx, side in enumerate(("left", "right")):
+        assert len(csv_rows[idx]) == len(xlsx_rows[idx]) == golden[f"input_rows_{side}"]
+        for a, b in zip(csv_rows[idx], xlsx_rows[idx], strict=True):
+            assert a.record.row + 2 == b.record.row
+            assert a.key == b.key
+            assert [(k, v.state, v.normalized) for k, v in a.fields] == [
+                (k, v.state, v.normalized) for k, v in b.fields
+            ]
+        summary = prepare_pair(csv_profile, *csv_paths)
+        assert summary[side]["input_rows"] == len(csv_rows[idx])
