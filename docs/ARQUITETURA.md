@@ -14,8 +14,8 @@ flowchart LR
   S --> T[Área temporária por execução]
 ```
 
-O servidor do Dia 2 continua com apenas estado básico; a ingestão existe
-como módulo local independente de HTTP. A arquitetura acima é o alvo,
+O servidor do Dia 3 continua com apenas estado básico; ingestão e comparação
+existem como módulos locais independentes de HTTP. A arquitetura acima é o alvo,
 não uma topologia já implantada. O núcleo não depende de HTTP, sessão ou banco.
 
 - **Domínio:** contratos v1, tuplas imutáveis e objetos congelados, sem operações livres.
@@ -24,7 +24,8 @@ não uma topologia já implantada. O núcleo não depende de HTTP, sessão ou ba
   `confere/ingest`: snapshot, leitor CSV, leitor OOXML restrito, normalização
   e pipeline. Nenhuma comparação nesta camada.
 - **Motor:** índices por tuplas de chave, cardinalidade 1:1 e comparações tipadas.
-  Gera resultado para cada grupo de chave ou registro inválido sem chave.
+  Implementado em `confere/engine.py`; gera resultado para cada grupo de chave
+  ou registro inválido sem chave.
 - **Serviços:** execução, autorização, limites, estado, perfil e revisão.
 - **Persistência:** SQLite em volume persistente, um processo de escrita coordenado,
   índices por proprietário e execução e transações explícitas. Se concorrência
@@ -48,8 +49,8 @@ não uma topologia já implantada. O núcleo não depende de HTTP, sessão ou ba
   fica inválido isoladamente. Não remover zeros iniciais ou espaços sem regra
   explícita; nunca inventar zeros perdidos. Campos vazios não são zero.
 - Comparação numérica aceita decimal finito, sem float e sem expoente na entrada
-  contratual, com escala máxima de 8 casas. O motor deverá definir contexto
-  de precisão suficiente e política de arredondamento (sem redução silenciosa).
+  contratual, com escala máxima de 8 casas. Motor usa contexto decimal local
+  de precisão 40, recusa arredondamento/inexatidão e canoniza o sinal de zero.
   Localidade e formato de datas explícitos em A, com opção diferente para B.
   Limite de 16 dígitos inteiros e 8 decimais; diferença B−A admite 17
   inteiros. Datas canônicas ISO; tolerância inclusiva.
@@ -90,12 +91,74 @@ explícita sobre aceitação ambígua. A revisão limita o custo lógico de stri
 compartilhadas e mapeamentos repetidos, recusa seleções ocultas e torna explícita
 a política de unidade/formato numérico. Ver [revisão](REVISAO_DIA_2.md).
 
+## Fronteira de comparação implementada (Dia 3)
+
+```mermaid
+flowchart LR
+  P[Perfil confirmado] --> I[open_pair: snapshots e regiões]
+  A[CSV/XLSX A] --> I
+  B[CSV/XLSX B] --> I
+  I --> C[Projeção sem células brutas]
+  C --> G[Índice de chave e cardinalidade]
+  G --> T[Checks tipados e evidências]
+  T --> M[JSON sob orçamento]
+  M --> V[Hashes finais e validação Manifest v1]
+  V --> S[Resumo local]
+  V --> F[Arquivo opcional privado]
+```
+
+O índice armazena somente referência, chave, estados, motivos categóricos e
+valores normalizados das regras. Cada região é consumida uma vez. Agrupamento
+por hash tem tempo esperado O(N+M), mais ordenação das chaves O(K log K) e custo
+dos campos/chars, serialização, validação e leitura. Sem produto cartesiano.
+Ordenação: chaves lexicográficas, depois inválidos isolados por lado e linha.
+O JSON é montado em orçamento incremental por resultado; o manifesto completo
+é revalidado a partir dos mesmos bytes que poderão ser publicados. Não divulgar
+antes da verificação dos originais e da validação integral. Limites rígidos do
+motor: 20 mil registros somados, 100 mil valores mapeados e até 16 MiB de JSON.
+A memória inclui objetos temporários e a árvore validada; tais tetos não
+são garantia de RSS máximo ou de capacidade remota.
+
+`Comparison.summary()` conta grupos, registros por lado e checks por regra.
+Totais decimais opcionais usam todos os pares integralmente válidos, inclusive
+divergentes, e excluem os inválidos. Não correspondem à soma integral das fontes.
+`write_manifest` publica o JSON somente em nome novo de diretório privado
+(Linux com hard links), sem alterar fontes.
+
+## Revisão local e exportação (Dia 4)
+
+```mermaid
+flowchart LR
+  M[Manifest v1 validado] --> S[Sessão loopback]
+  S --> UI[HTML CSS JS]
+  S --> F[Filtros e páginas]
+  S --> R[Eventos de revisão]
+  R --> DB[(SQLite privado opcional)]
+  S --> X[XLSX: fotografia de manifesto e eventos]
+```
+
+`confere.review_app` recebe somente o manifesto escolhido no terminal e
+cria uma sessão em 127.0.0.1. Os endpoints não recebem caminhos nem arquivos.
+A interface usa HTML, CSS e JavaScript nativos, sem dependência de CDN.
+Listas retornam páginas de 25 grupos; evidências são paginadas por lado e
+histórico por resultado. No Dia 4 a árvore validada e a filtragem ainda ficam
+em memória, sob os limites de Dia 3. `ReviewStore` usa SQLite local (memória
+ou arquivo), transações BEGIN IMMEDIATE, associação pelo SHA-256 dos bytes
+do manifesto e revisão esperada para detectar conflitos. Eventos não
+sobrescrevem o estado original. Não há trilha à prova de adulteração nem
+identidade de operador remoto; o proprietário local controla o arquivo.
+`export_xlsx` produz sete abas com openpyxl write-only, strings explícitas,
+decimais textuais e preflight de tamanho/controles XML. A exportação usa um
+snapshot dos eventos e uma thread, sem mais de uma geração simultânea.
+MVP de revisão local, não sistema multiusuário; fronteiras de rede permanecem
+fechadas.
+
 ## Planejamento de testes
 
 Os gabaritos versionados são independentes da implementação do motor. Testes
 do Dia 1 conferem contratos, estrutura e cálculos simples dos exemplos; não
 testam ingestão ou comparação por si só. Testes do Dia 2 agora exercitam
 a ingestão local e seus resultados canônicos em CSV/XLSX; a comparação integral
-ainda aguarda o motor. O corpus será ampliado
+do Dia 3 confronta o motor com gabaritos e um oráculo independente. O corpus será ampliado
 por famílias de layout, com um conjunto de validação não usado para ajuste
 de sugestões. A implantação exige teste de ponta a ponta independente.

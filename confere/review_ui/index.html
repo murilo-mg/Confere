@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Confere — Revisão de conferência</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Ir para o conteúdo</a>
+  <div class="shell">
+    <aside class="rail">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">✓</span><span>confere<span class="dot">.</span></span></div>
+      <div class="rail-content">
+        <span class="rail-label">ESPAÇO DE TRABALHO</span>
+        <a class="rail-item active" aria-current="location" href="#overview"><span aria-hidden="true">▥</span> Visão geral</a>
+        <a class="rail-item" href="#results"><span aria-hidden="true">▤</span> Resultados</a>
+        <div class="rail-divider"></div>
+        <span class="rail-label">FLUXO DA CONFERÊNCIA</span>
+        <ol class="workflow">
+          <li><span class="step done">✓</span><span>Fontes preparadas</span></li>
+          <li><span class="step done">✓</span><span>Dados comparados</span></li>
+          <li><span class="step current">3</span><span>Revisão dos resultados</span></li>
+        </ol>
+      </div>
+      <div class="rail-bottom"><span class="local-indicator"></span><div><strong>Sessão local</strong><small>Sem envio à internet</small></div></div>
+    </aside>
+    <main id="main">
+      <header class="topbar">
+        <div class="breadcrumb">Conferências <span aria-hidden="true">/</span> Revisão</div>
+        <span class="session-tag" id="session-mode">Aguardando sessão</span>
+      </header>
+      <div class="workspace">
+        <div id="global-error" class="notice error" role="alert" hidden></div>
+        <section id="overview" aria-labelledby="page-title">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow"><span class="tiny-dot"></span> RESULTADO DA EXECUÇÃO</p>
+              <h1 id="page-title">Conferência de dados</h1>
+              <p class="subheading" id="profile-heading">Carregando perfil e fontes…</p>
+            </div>
+            <button class="button primary" id="export" disabled><span aria-hidden="true">↓</span> Exportar XLSX</button>
+          </div>
+          <div class="summary-grid">
+            <article class="metric"><span class="metric-icon neutral" aria-hidden="true">▦</span><span class="metric-label">Grupos analisados</span><strong id="count-groups">—</strong><span class="metric-foot" id="records-foot">Registros das duas fontes</span></article>
+            <article class="metric"><span class="metric-icon green" aria-hidden="true">✓</span><span class="metric-label">Correspondentes</span><strong id="count-matched">—</strong><span class="metric-foot" id="matched-foot">Regras satisfeitas</span></article>
+            <article class="metric"><span class="metric-icon amber" aria-hidden="true">≠</span><span class="metric-label">Divergências</span><strong id="count-divergent">—</strong><span class="metric-foot">Pares fora da tolerância</span></article>
+            <article class="metric"><span class="metric-icon rose" aria-hidden="true">!</span><span class="metric-label">Outras pendências</span><strong id="count-other">—</strong><span class="metric-foot">Exclusivos, duplicados e inválidos</span></article>
+          </div>
+          <div class="insight-grid">
+            <article class="panel distribution">
+              <div class="panel-heading"><div><h2>Distribuição dos resultados</h2><p>Classificação original do motor</p></div><span class="unit-label">Grupos</span></div>
+              <div class="composition" id="composition" role="img" aria-label="Distribuição de grupos"></div>
+              <div class="legend" id="legend"></div>
+            </article>
+            <article class="panel progress-panel">
+              <div class="panel-heading"><div><h2>Fila de revisão</h2><p>Grupos não correspondentes</p></div><span class="metric-icon neutral" aria-hidden="true">↗</span></div>
+              <div class="progress-value"><strong id="review-count">—</strong><span id="review-total">de — com decisão</span></div>
+              <progress id="review-progress" value="0" max="1" aria-label="Progresso das decisões de revisão"></progress>
+              <div class="progress-foot"><span id="review-foot">Aguardando dados</span><button id="focus-queue" class="text-button" disabled>Ver fila <span aria-hidden="true">→</span></button></div>
+            </article>
+          </div>
+          <div class="source-grid" id="sources" aria-label="Fontes comparadas"></div>
+          <details class="totals-panel" id="totals"><summary>Totais por regra decimal <span class="detail-hint">Somente pares válidos</span></summary><div id="totals-content"></div></details>
+        </section>
+        <section id="results" class="panel results-panel" aria-labelledby="results-title">
+          <div class="results-heading"><div><h2 id="results-title">Resultados da conferência</h2><p>Abra um grupo para comparar os campos e consultar a origem.</p></div><span id="result-counter" class="unit-label" aria-live="polite">— grupos</span></div>
+          <div class="filter-tabs" id="status-tabs" aria-label="Filtrar estados"></div>
+          <form class="filters" id="filters">
+            <label class="search"><span aria-hidden="true">⌕</span><span class="sr-only">Buscar chave ou ID</span><input id="query" type="search" maxlength="120" placeholder="Buscar chave ou ID…" autocomplete="off"></label>
+            <label class="select-label"><span>Revisão</span><select id="review-filter"><option value="all">Todas as decisões</option><option value="unreviewed">Sem decisão</option><option value="acknowledged">Ciente</option><option value="investigate">Em investigação</option><option value="resolved_externally">Resolvido externamente</option></select></label>
+            <button class="button secondary" type="button" id="reset">Limpar</button>
+          </form>
+          <div id="table-message" class="table-message" role="status" aria-live="polite">Carregando resultados…</div>
+          <div class="table-scroll" id="table-scroll" hidden>
+            <table><caption class="sr-only">Resultados da conferência, agrupados por chave</caption><thead><tr><th scope="col">Chave / grupo</th><th scope="col">Estado original</th><th scope="col">Fonte A</th><th scope="col">Fonte B</th><th scope="col">Verificações</th><th scope="col">Revisão</th><th scope="col"><span class="sr-only">Abrir</span></th></tr></thead><tbody id="rows"></tbody></table>
+          </div>
+          <div class="pagination"><span id="page-range">—</span><div><button class="button page-button" id="previous" disabled aria-label="Página anterior">←</button><span id="page-number">Página 1</span><button class="button page-button" id="next" disabled aria-label="Próxima página">→</button></div></div>
+        </section>
+        <footer><span>Confere · Conferência rastreável</span><span>O resultado de uma regra não é aprovação contábil.</span></footer>
+      </div>
+    </main>
+  </div>
+  <dialog id="detail" aria-labelledby="detail-title">
+    <div class="drawer-head"><div><p class="eyebrow">DETALHE DO GRUPO</p><h2 id="detail-title">Resultado</h2><div id="detail-status"></div></div><button class="close-button" id="close-detail" aria-label="Fechar detalhe">×</button></div>
+    <div class="drawer-body">
+      <div id="detail-error" class="notice error" role="alert" hidden></div>
+      <div id="detail-content" hidden>
+        <p id="detail-reason" class="reason" hidden></p>
+        <section class="drawer-section"><h3>Chave do grupo</h3><div id="key-parts" class="key-parts"></div></section>
+        <section class="drawer-section"><h3>Comparação dos campos</h3><p class="muted">Valores canônicos usados pelo motor, quando confirmados.</p><div id="checks"></div></section>
+        <section class="drawer-section"><h3>Evidências nas fontes</h3><p class="muted">Localize as células na planilha original.</p><div class="refs-grid"><div id="refs-left"></div><div id="refs-right"></div></div></section>
+        <section class="drawer-section review-card">
+          <div class="panel-heading"><div><h3>Registrar decisão</h3><p>A decisão não altera a classificação original.</p></div><button class="text-button" id="reload-detail" type="button">Atualizar</button></div>
+          <div id="latest-review" class="latest-note"></div>
+          <form id="review-form">
+            <label for="decision">Decisão de revisão</label><select id="decision" required><option value="">Selecione</option><option value="acknowledged">Ciente do resultado</option><option value="investigate">Investigar</option><option value="resolved_externally">Resolvido externamente</option></select>
+            <label for="note">Observação (opcional)</label><textarea id="note" rows="3" maxlength="2000" placeholder="Registre o que precisa ser verificado…"></textarea>
+            <div class="form-actions"><span id="review-message" role="status"></span><button class="button primary" id="save-review" type="submit">Registrar decisão</button></div>
+          </form>
+        </section>
+        <section class="drawer-section"><h3>Histórico de decisões</h3><div id="history"></div></section>
+      </div>
+      <div id="detail-loading" class="table-message" role="status">Carregando evidências…</div>
+    </div>
+  </dialog>
+  <noscript><p class="notice error">Ative JavaScript para usar a revisão local.</p></noscript>
+</body>
+</html>

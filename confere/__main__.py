@@ -1,14 +1,17 @@
-"""CLI local: validação, inspeção e preparação; sem upload."""
+"""CLI local: validação, inspeção, preparação e comparação; sem upload."""
 
 import argparse
 import json
+import sqlite3
 import sys
 from pathlib import Path
 
 from confere.domain.contracts import CsvDialect, Manifest, Profile
 from confere.domain.jsonio import MANIFEST_BYTES, PROFILE_BYTES, read_contract
+from confere.engine import compare_pair
 from confere.ingest.model import IngestError
 from confere.ingest.pipeline import inspect_path, prepare_pair
+from confere.manifest_output import write_manifest
 
 
 def _preview_options(parser: argparse.ArgumentParser) -> None:
@@ -37,6 +40,18 @@ def main(argv: list[str] | None = None) -> int:
     prepare.add_argument("--left", required=True, type=Path)
     prepare.add_argument("--right", required=True, type=Path)
     _preview_options(prepare)
+    compare = commands.add_parser("compare", help="conferir duas fontes locais")
+    compare.add_argument("profile", type=Path)
+    compare.add_argument("--left", required=True, type=Path)
+    compare.add_argument("--right", required=True, type=Path)
+    compare.add_argument("--manifest", type=Path, help="salvar JSON sensível (destino novo)")
+    compare.add_argument("--show-totals", action="store_true", help="exibir totais sensíveis")
+    review = commands.add_parser("review", help="abrir ambiente local de revisão")
+    source = review.add_mutually_exclusive_group(required=True)
+    source.add_argument("--demo", action="store_true", help="conferência fictícia de pedidos")
+    source.add_argument("--manifest", type=Path, help="manifesto local validado")
+    review.add_argument("--db", type=Path, help="histórico SQLite privado opcional")
+    review.add_argument("--port", type=int, default=8765)
     args = parser.parse_args(argv)
 
     try:
@@ -61,6 +76,17 @@ def main(argv: list[str] | None = None) -> int:
                 profile, args.left, args.right, preview=args.preview, show_values=args.show_values
             )
             print(json.dumps(result, ensure_ascii=False, indent=2))
+        elif args.command == "compare":
+            profile = read_contract(Profile, args.profile, max_bytes=PROFILE_BYTES)
+            comparison = compare_pair(profile, args.left, args.right)
+            summary = comparison.summary(show_totals=args.show_totals)
+            if args.manifest is not None:
+                write_manifest(comparison, args.manifest)
+            print(json.dumps(summary, ensure_ascii=False, indent=2))
+        elif args.command == "review":
+            from confere.review_app import serve_review
+
+            serve_review(args.manifest, args.db, args.port)
         else:
             model = Profile if args.kind == "profile" else Manifest
             if args.command == "schema":
@@ -74,9 +100,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Contrato válido: {args.kind}.")
     except IngestError as exc:
         # Mensagens de IngestError não incluem conteúdo ou caminhos fornecidos.
-        print(f"Ingestão recusada: {exc}.", file=sys.stderr)
+        print(f"Operação recusada: {exc}.", file=sys.stderr)
         return 1
-    except (OSError, ValueError, RecursionError) as exc:
+    except (OSError, ValueError, RecursionError, sqlite3.Error) as exc:
         print(f"Contrato ou entrada inválida ({type(exc).__name__}).", file=sys.stderr)
         return 1
     return 0

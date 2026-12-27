@@ -1,6 +1,6 @@
 # Segurança e privacidade — piloto privado
 
-O usuário pretende usar a aplicação pela internet, mas o Dia 2 implementa apenas ingestão local,
+O usuário pretende usar a aplicação pela internet, mas o Dia 3 implementa ingestão e comparação locais,
 sem upload, login nem armazenamento remoto de arquivos reais. **Não publicar dados reais
 ou habilitar upload remoto até cumprir as portas de segurança abaixo.**
 
@@ -50,6 +50,61 @@ stream comprimido; controles de isolamento e timeout continuam essenciais.
 O parser foi testado localmente com corpus sintético hostil, mas os limites
 não substituem isolamento de processo, timeout, controle de concorrência, quotas
 de rede/disco, autenticação ou autorização. Esses controles continuam obrigatórios.
+
+## Controles adicionais do Dia 3
+
+- Chave inválida não pareia; duplicatas não são descartadas ou multiplicadas.
+  O manifesto conserva as contagens de origem e registra evidências das chaves
+  e campos comparados. A validação recalcula diferenças e estados. Não é prova
+  de autenticidade do conteúdo ou da veracidade das operações da empresa.
+- O consumidor não retorna resultado se alguma região não foi consumida ou
+  se a verificação pontual do hash/identidade final falhou. Os arquivos podem
+  ser alterados depois dessa verificação; não se trata de bloqueio transacional.
+- Teto de 20 mil registros somados, 100 mil valores mapeados e 16 MiB de JSON
+  no motor; a leitura e a árvore Pydantic ainda consomem memória adicional.
+  A execução acima do orçamento é recusada, sem truncamento.
+- Resumo de CLI sem valores/chaves por padrão. Totais e manifesto exigem opções
+  explícitas. O JSON contém dados potencialmente pessoais/empresariais, não é
+  anonimizado nem criptografado automaticamente. Usar `data/` ou `exports/`
+  privados e ignorados pelo Git; nunca incluir relatório real em commit.
+- Arquivo temporário com permissão 0600 (ou mais restritiva pelo umask);
+  sincronização do conteúdo e publicação atômica por hard link sem sobrescrever.
+  Linux/POSIX com suporte local; pasta final não segue symlink, tem proprietário
+  operador e não permite escrita a grupo/outros. Diretórios ancestrais e
+  ambiente devem ser confiáveis. Não promete resistência a mesmo UID,
+  ACLs especiais, falha de disco/energia, ou durabilidade do diretório.
+  Falha abrupta pode deixar temporário privado; limpar conforme política.
+- Nenhum endpoint recebeu upload, exportação ou execução. Permanecem as portas
+  de autorização, autenticação, isolamento, quotas, timeout, retenção e piloto.
+
+## Controles adicionais do Dia 4
+
+- CLI review com bind 127.0.0.1, portas locais 1024–65535, proxy headers
+  desativados e access log desativado. Host exato, Origin local para mutações,
+  token aleatório no fragmento e cabeçalho de API; sem CORS, cookies ou CDN.
+  CSP restrita, no-store e frame-ancestors none. A shell não contém dados;
+  endpoints exigem token. Não é autenticação de usuários nem defesa completa
+  contra programas ou extensões maliciosos do mesmo computador. Não exponha à rede.
+- Nenhum upload, API de seleção de caminho ou execução de fórmulas; manifesto
+  validado previamente pelo operador. Limites do Dia 3 aplicados à revisão.
+- Decisões separadas em SQLite opcional ou memória; arquivo 0600 e pasta 0700
+  sem symlinks finais/hardlinks do banco. Ambiente/ancestrais confiáveis.
+  Transação e associação ao hash exato, conflito se outra aba/processo mudou
+  a revisão. Até 40 mil eventos e 8 MiB de JSON por manifesto; requisição
+  16 KiB, nota até 2 mil caracteres. Não há criptografia ou autenticação
+  multiusuário, retenção automática nem proteção contra manipulação pelo
+  proprietário do banco. Arquivo pode crescer com múltiplos manifestos.
+- Exportação XLSX em memória de saída, usando openpyxl write-only e temporários
+  internos durante geração. Texto explicitamente literal, sem links/fórmulas,
+  rejeição de controles e textos excessivos; preservar o manifesto original.
+  Teto final de 24 MiB de XLSX, não teto de RSS/disk. Uma exportação concorrente
+  por sessão, snapshot de eventos. Falha abrupta pode deixar temporários
+  internos privados, que precisam de limpeza pelo operador.
+- Browser guarda token na sessão da aba, não dados no localStorage. O token
+  expira ao encerrar o processo. O endereço não deve ser compartilhado.
+  Saída XLSX pode ficar na pasta Downloads; tratar como informação sensível.
+- Preview HTML usa apenas corpus fictício, sem rede ou persistência; não
+  utilizar como aplicação real.
 
 ## Dados e operação
 

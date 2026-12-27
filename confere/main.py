@@ -40,9 +40,10 @@ main{max-width:680px;margin:8vh auto;padding:32px}h1{color:#147d61;font-size:40p
 article{background:white;border:1px solid #dce5e1;border-radius:14px;padding:24px}
 a{color:#12634d}a:focus-visible{outline:3px solid #147d61;outline-offset:4px}
 </style>
-<main><h1>confere.</h1><article><h2>Fundação em desenvolvimento</h2>
-<p>A estrutura inicial está disponível. Importação e comparação de arquivos ainda não
-estão habilitadas.</p><p><a href="/healthz">Verificar estado do serviço</a></p></article></main>
+<main><h1>confere.</h1><article><h2>Motor local em desenvolvimento</h2>
+<p>A conferência e a revisão estão disponíveis via CLI local (compare e review). Upload e
+processamento remoto ainda não estão habilitados.</p>
+<p><a href="/healthz">Verificar estado do serviço</a></p></article></main>
 </html>"""
 
     return app

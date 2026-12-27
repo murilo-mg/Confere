@@ -236,3 +236,19 @@ def test_tolerance_boundary_is_inclusive(manifest: Manifest) -> None:
     result["checks"][0]["difference"] = Decimal("-0.02")
     with pytest.raises(ValidationError, match="contradiz a regra"):
         Manifest.model_validate(data)
+
+
+def test_pending_check_cannot_hide_confirmed_pair_or_invalid_canonical_value(manifest):
+    data = manifest.results[0].checks[0].model_dump()
+    data.update(status=CheckStatus.INVALID, reason="pending", difference=None)
+    with pytest.raises(ValidationError, match="ambos"):
+        FieldCheck.model_validate(data)
+    data["value_right"] = None
+    data["value_left"] = "not-a-decimal"
+    with pytest.raises(ValidationError):
+        FieldCheck.model_validate(data)
+    data["value_left"] = "1.00"
+    assert FieldCheck.model_validate(data).value_left == "1.00"
+    data.update(kind=ComparisonKind.DATE, value_left="2024-02-30")
+    with pytest.raises(ValidationError):
+        FieldCheck.model_validate(data)

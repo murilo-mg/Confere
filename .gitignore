@@ -25,3 +25,7 @@ exports/
 *.csv
 !examples/*/*.csv
 .DS_Store
+
+# Manifestos locais podem conter dados sensíveis.
+*.manifest.json
+.confere-*.tmp

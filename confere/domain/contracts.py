@@ -413,6 +413,14 @@ class FieldCheck(Contract):
         if self.status is CheckStatus.INVALID:
             if self.difference is not None or self.difference_days is not None or not self.reason:
                 raise ValueError("campo inválido requer razão e não pode produzir diferença")
+            if self.value_left is not None and self.value_right is not None:
+                raise ValueError("campo pendente não pode ter ambos os valores confirmados")
+            for value in (self.value_left, self.value_right):
+                if value is not None:
+                    if self.kind is ComparisonKind.DECIMAL:
+                        _decimal_input(value)
+                    elif self.kind is ComparisonKind.DATE:
+                        _canonical_date(value)
             return self
         if self.value_left is None or self.value_right is None:
             raise ValueError("comparação válida requer ambos os valores")

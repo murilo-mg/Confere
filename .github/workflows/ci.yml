@@ -42,3 +42,9 @@ jobs:
       - run: uv run --locked python -m confere prepare examples/pedidos_notas/profile.json --left examples/pedidos_notas/pedidos.csv --right examples/pedidos_notas/notas.csv --preview 0
       - run: uv run --locked --all-groups python scripts/generate_xlsx_examples.py
       - run: uv run --locked python -m confere prepare data/examples/estoque_profile.json --left data/examples/estoque_contagem.xlsx --right data/examples/estoque_sistema.xlsx --preview 0
+      - run: install -d -m 700 data
+      - run: uv run --locked python -m confere compare examples/pedidos_notas/profile.json --left examples/pedidos_notas/pedidos.csv --right examples/pedidos_notas/notas.csv --manifest data/pedidos.manifest.json
+      - run: uv run --locked python -m confere validate manifest data/pedidos.manifest.json
+      - run: uv run --locked python -m confere compare data/examples/estoque_profile.json --left data/examples/estoque_contagem.xlsx --right data/examples/estoque_sistema.xlsx --manifest data/estoque.manifest.json
+      - run: uv run --locked python -m confere validate manifest data/estoque.manifest.json
+      - run: uv run --locked --all-groups python -m scripts.preview_review --out data/review-preview.html

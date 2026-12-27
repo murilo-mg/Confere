@@ -1,7 +1,7 @@
 # Manual de desenvolvimento — estado atual
 
-O Dia 2 permite inspecionar e preparar planilhas localmente. Ainda não produz
-um resultado de conciliação.
+O Dia 3 permite inspecionar, preparar e comparar planilhas localmente. O
+resultado é um resumo e, opcionalmente, um manifesto JSON verificável.
 
 Na raiz do repositório, com Python 3.12 ou 3.13 e uv:
 
@@ -87,6 +87,103 @@ uv run --locked --all-groups python -m scripts.benchmark_ingest --format xlsx --
 - Para conferir interoperabilidade local com uma instalação de LibreOffice,
   rode `uv run --locked --all-groups python -m scripts.check_libreoffice`.
   Veja [revisão do Dia 2](REVISAO_DIA_2.md) para os limites do ensaio.
+
+## Conferência local (Dia 3)
+
+```bash
+install -d -m 700 data
+uv run --locked python -m confere compare examples/pedidos_notas/profile.json \
+  --left examples/pedidos_notas/pedidos.csv --right examples/pedidos_notas/notas.csv
+uv run --locked python -m confere compare examples/pedidos_notas/profile.json \
+  --left examples/pedidos_notas/pedidos.csv --right examples/pedidos_notas/notas.csv \
+  --manifest data/pedidos.manifest.json --show-totals
+uv run --locked python -m confere validate manifest data/pedidos.manifest.json
+```
+
+Para XLSX, gere os exemplos conforme a seção anterior e use o perfil
+`data/examples/estoque_profile.json` com `estoque_contagem.xlsx` e
+`estoque_sistema.xlsx` da mesma pasta. Formatos mistos requerem layout confirmado
+para cada lado. Um manifesto existente, mesmo symlink, nunca é sobrescrito;
+escolha um nome novo. O comando install acima cria/ajusta data para modo 0700;
+use outro diretório privado se data precisar ser compartilhado. Somente diretórios existentes, pertencentes ao operador e
+sem escrita de terceiros são aceitos na publicação Linux/hard link. Não use
+diretórios compartilhados; preserve as fontes e manifeste apenas dados autorizados.
+
+| Estado do grupo | Interpretação |
+|---|---|
+| matched | par único, todas as regras satisfeitas |
+| divergent | par único válido, alguma regra fora da tolerância |
+| only_left / only_right | chave única sem par |
+| duplicate | chave repetida em pelo menos uma fonte; sem pareamento |
+| invalid | chave pendente isolada, ou par único com algum campo pendente |
+
+As contagens de grupos e de registros por fonte são distintas. No exemplo de
+pedidos/notas: 7 grupos, 6 registros A e 7 B, 2 grupos matched, 1 divergent,
+1 only_left, 1 only_right, 1 duplicate, 1 invalid. O total opcional da regra
+valor em 3 pares integralmente válidos é A=1450,00, B=1475,00, B−A=25,00.
+Não representa os totais de todos os pedidos/notas. A saída padrão não contém
+chaves, nomes de arquivos ou valores de células. IDs de regras e contagens
+ainda podem ser metadados sensíveis. `--show-totals` revela somas por regra,
+`--manifest` revela chaves, valores canônicos, nomes e referências; guarde localmente.
+Código 0 indica que a conferência foi executada com sucesso, não que todas as
+linhas estejam corretas. 1 indica falha, sem resumo ou manifesto parcial em erros
+normais de leitura/validação/limite. Um erro excepcional de I/O após publicação
+pode deixar um arquivo completo; verifique o destino antes de repetir.
+
+Tetos locais de `compare`: 20 mil registros somados, 100 mil valores mapeados
+e 16 MiB de JSON. Um perfil largo pode exceder o orçamento com menos linhas.
+Não aumente limites sem medir; aguarde estratégia paginada/persistente para
+conferências maiores. Ensaio:
+```bash
+uv run --locked --all-groups python -m scripts.benchmark_compare --format csv --rows 10000
+uv run --locked --all-groups python -m scripts.benchmark_compare --format xlsx --rows 10000
+uv run --locked --all-groups python -m scripts.benchmark_compare --format csv --rows 10000 --scenario duplicate
+```
+
+## Interface de revisão e exportação (Dia 4)
+
+```bash
+uv run --locked python -m confere review --demo
+```
+
+Use apenas o link impresso no terminal, com o token após #token=. O navegador
+remove o fragmento e mantém o token na sessão da aba. A demo usa o exemplo
+sintético de pedidos/notas do Dia 3. Para abrir um manifesto já gerado e
+persistir o histórico local:
+
+```bash
+install -d -m 700 data
+uv run --locked python -m confere review --manifest data/pedidos.manifest.json --db data/reviews.sqlite
+```
+
+Use o nome do manifesto que realmente foi criado no Dia 3. O diretório do
+banco deve pertencer ao operador, em modo 0700; o arquivo SQLite em 0600.
+Sem --db o histórico é descartado ao encerrar. Com --db, a reabertura do mesmo
+manifesto (bytes idênticos) recupera as decisões; arquivo diferente não
+herda decisões automaticamente. Ações Ciente, Investigar, Resolvido
+externamente são anotações, não aprovações nem correções de dados. Uma
+nova decisão cria evento separado. Conflito entre duas abas pede reabertura.
+O progresso conta grupos não correspondentes que têm alguma decisão, não
+grupos resolvidos. Um registro de investigação permanece pendente.
+
+O botão Exportar XLSX baixa uma fotografia do manifesto completo e das
+decisões existentes quando a exportação inicia, mesmo se a tabela estiver
+filtrada. Abas: Execução, Chaves, Regras, Grupos, Verificações, Evidências,
+Revisões. Decimais são texto canônico exato e não células calculáveis.
+Campos incompatíveis com XML/XLSX são recusados, nunca truncados. O JSON
+original continua sendo a fonte da verdade. O download é sensível; não
+versionar nem compartilhar sem autorização.
+
+A sessão é **local**, não abra porta, túnel, proxy ou bind externo. O processo
+não aceita documentos por HTTP. Encerre com Ctrl+C. Para visualizar o layout
+sintético sem servidor, use a prévia HTML entregue ou reproduza:
+
+```bash
+uv run --locked --all-groups python -m scripts.preview_review --out data/previa.html
+```
+
+A prévia permite filtros e decisões simuladas, sem persistência ou exportação
+real. Não use para documentos reais.
 
 ## Manutenção
 
