@@ -1,4 +1,5 @@
 import hashlib
+from contextlib import closing
 from io import BytesIO
 
 import pytest
@@ -86,7 +87,7 @@ def test_review_database_paths(comparison, tmp_path):
     unrelated = tmp_path / "unrelated.sqlite"
     import sqlite3
 
-    with sqlite3.connect(unrelated) as db:
+    with closing(sqlite3.connect(unrelated)) as db, db:
         db.execute("CREATE TABLE example (x)")
     unrelated.chmod(0o600)
     with pytest.raises(ValueError, match="não pertence"):
