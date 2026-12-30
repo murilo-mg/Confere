@@ -2,7 +2,15 @@
 
 Assistente administrativo para consolidar planilhas e documentos, calcular valores e identificar divergências com origem verificável.
 
-## Primeira conferência
+## Piloto web privado
+
+Abra o endereço recebido do operador e use o seu código individual. Escolha
+**Pedidos e notas** ou **Estoque**, revise as regras e abra os resultados.
+A comparação de CSV e XLSX acontece na aba, sem upload de planilhas.
+Baixe o XLSX antes de sair. O piloto usa dados fictícios e não mantém histórico.
+Consulte [acesso, limites e testes](docs/WEB.md).
+
+## Primeira conferência local
 
 Na raiz do projeto, em Linux com uv, use o exemplo de pedidos.
 
@@ -23,16 +31,10 @@ O [manual](docs/MANUAL.md) traz o segundo exemplo e a verificação local.
 
 O Confere ajuda uma pessoa a conferir arquivos recorrentes, como uma relação de pedidos e uma relação de notas ou pagamentos. Ele organiza colunas diferentes, aplica regras de comparação, separa divergências e mostra de onde veio cada valor. O usuário revisa os casos incertos antes de exportar o resultado.
 
-**Estado** — 0.2.0, piloto local com dados fictícios. Fundação, ingestão tabular CSV/XLSX e motor local de comparação 1:1
-com valores exatos e manifesto verificável. Bancada local de preparação, comparação isolada, revisão e exportação XLSX disponíveis. Upload, interface
-remota e piloto privado pela internet ainda não estão implementados.
-
-## Hipótese de primeiro recorte
-
-Conferências administrativas variadas entre duas fontes, com chaves configuráveis e
-regras verificáveis. O objetivo é um piloto privado via internet, condicionado à
-autorização e às portas de segurança. Pedidos/notas e estoque são casos sintéticos;
-a rotina e os formatos reais ainda serão validados.
+A versão local 0.2.0 inclui o motor Python, o manifesto verificável e a
+opção de reter uma execução. A edição web implementa um subconjunto
+independente das regras para testes em navegador. As duas edições usam os
+mesmos exemplos e gabaritos. O uso na rotina real ainda precisa ser validado.
 
 ## Desenvolvimento
 
@@ -90,7 +92,7 @@ incluem duplicidades e pendências, nunca aprovadas automaticamente. A saída
 JSON contém dados sensíveis: grave em diretório privado existente, fora do Git.
 O motor tem teto próprio de 20 mil registros **somados**, 100 mil
 valores mapeados e 16 MiB de manifesto. A escrita não substitui outro arquivo.
-Ainda não existe interface de upload ou conferência pela internet.
+A aplicação web não expõe essa API nem recebe os arquivos no servidor.
 
 ## Bancada local de conferência (Dias 5 e 6)
 
