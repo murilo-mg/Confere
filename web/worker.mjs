@@ -10,7 +10,7 @@ function reply(status, body = "", type = "text/plain", extra = {}) {
       "Cache-Control": "private, no-store",
       "Content-Security-Policy":
         "default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'",
-      "Referrer-Policy": "no-referrer",
+      "Referrer-Policy": "same-origin",
       "X-Frame-Options": "DENY",
       "X-Content-Type-Options": "nosniff",
       "X-Robots-Tag": "noindex, nofollow",
@@ -92,7 +92,7 @@ export default {
       const id = [env.ACCESS_0, env.ACCESS_1].indexOf(digest);
       if (!/^[A-Za-z0-9_-]{43}$/.test(code) || id < 0)
         return reply(
-          401,
+          200,
           assets["/login.html"].replace(
             "<!--error-->",
             '<p role="alert" id="error">Código inválido. Confira e tente novamente.</p>',

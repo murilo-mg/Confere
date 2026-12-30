@@ -112,7 +112,9 @@ function post(code, from = origin, path = "/entrar") {
   );
 }
 assert.equal((await post(codes[0], "https://other.test")).status, 403);
-assert.equal((await post(secret())).status, 401);
+const denied = await post(secret());
+assert.equal(denied.headers.get("set-cookie"), null);
+assert.match(await denied.text(), /Código inválido/);
 assert.equal((await fetchApp("/app.mjs")).status, 401);
 assert.match(await (await fetchApp("/")).text(), /Código de acesso/);
 for (const [i, code] of codes.entries()) {

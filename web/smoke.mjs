@@ -4,52 +4,89 @@ import { createHash, randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import worker from "./dist/worker.mjs";
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
+import { createServer } from "node:https";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 const browser = await chromium.launch();
+const dir = mkdtempSync(join(tmpdir(), "confere-tls-"));
+let server;
 try {
-  const page = await browser.newPage({ viewport: { width: 390, height: 840 } });
-  page.setDefaultTimeout(6000);
+  const key = join(dir, "key.pem"),
+    cert = join(dir, "cert.pem");
+  execFileSync(
+    "openssl",
+    [
+      "req",
+      "-x509",
+      "-newkey",
+      "rsa:2048",
+      "-nodes",
+      "-days",
+      "1",
+      "-subj",
+      "/CN=localhost",
+      "-keyout",
+      key,
+      "-out",
+      cert,
+    ],
+    { stdio: "ignore" },
+  );
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 840 },
+    ignoreHTTPSErrors: true,
+  });
+  page.setDefaultTimeout(8000);
   const errors = [];
-  const code = randomBytes(32).toString("base64url"),
-    origin = "https://confere.test";
+  const code = randomBytes(32).toString("base64url");
   const env = {
-    HOST: "confere.test",
     ACCESS_0: createHash("sha256").update(code).digest("hex"),
     ACCESS_1: "disabled",
     SESSION_KEY: randomBytes(32).toString("hex"),
   };
-  const response = await worker.fetch(
-    new Request(origin + "/entrar", {
-      method: "POST",
-      body: "codigo=" + code,
-      headers: {
-        Origin: origin,
-        "Content-Type": "application/x-www-form-urlencoded",
-        "Content-Length": "50",
-      },
-    }),
-    env,
-  );
-  const cookie = response.headers.get("set-cookie").split(";")[0];
-  page.on("pageerror", (e) => errors.push(e.message));
   let requests = 0;
-  await page.route("**/*", async (route) => {
-    const req = route.request();
-    if (!req.url().startsWith(origin + "/") || req.method() !== "GET") {
-      errors.push("Rede inesperada");
-      return route.abort();
-    }
-    requests++;
-    const res = await worker.fetch(
-      new Request(req.url(), { headers: { cookie } }),
-      env,
-    );
-    await route.fulfill({
-      status: res.status,
-      headers: Object.fromEntries(res.headers),
-      body: await res.text(),
-    });
+  server = createServer(
+    { key: readFileSync(key), cert: readFileSync(cert) },
+    async (req, res) => {
+      requests++;
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const response = await worker.fetch(
+        new Request(origin + req.url, {
+          method: req.method,
+          headers: req.headers,
+          body: chunks.length ? Buffer.concat(chunks) : undefined,
+        }),
+        env,
+      );
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      res.end(await response.text());
+    },
+  );
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  env.HOST = "127.0.0.1:" + server.address().port;
+  const origin = "https://" + env.HOST;
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/*", (route) => {
+    if (
+      route
+        .request()
+        .url()
+        .startsWith(origin + "/")
+    )
+      return route.continue();
+    errors.push("Rede inesperada");
+    return route.abort();
   });
   const click = (selector) => page.locator(selector).click();
+  await page.goto(origin);
+  await page.fill("#codigo", "invalido");
+  await click("button.primary");
+  await page.locator("#error").waitFor();
+  await page.fill("#codigo", code);
+  await click("button.primary");
+  await page.locator("#orders").waitFor();
   for (const scenario of ["orders", "stock", "xlsx", "csv"]) {
     await page.goto(origin);
     const count = requests;
@@ -85,11 +122,13 @@ try {
       assert.match(await page.locator("#evidence").innerText(), /B − A = 25/);
     await page.selectOption("#decision", "Investigar");
     await page.fill("#note", "=1+1");
-    await click("#save");
+    await click("#save .primary");
+    await page.locator("#detail").waitFor({ state: "hidden" });
     await page.selectOption("#filter", "matched");
     assert.equal(await page.locator("#list tr").count(), 2);
     const download = page.waitForEvent("download");
     await click("#export");
+    assert.equal(await page.locator("#error").isVisible(), false);
     const file = await (await download).path();
     execFileSync("python", [
       "-c",
@@ -106,6 +145,12 @@ with open(sys.argv[1],"rb") as f:
     assert.deepEqual(errors, []);
     console.log("Chromium privado OK", scenario);
   }
+  await click("#logout button");
+  await page.locator("#codigo").waitFor();
+  assert.equal((await page.request.get(origin + "/app.mjs")).status(), 401);
+  console.log("HTTPS OK — acesso privado e saída");
 } finally {
+  server?.close();
+  rmSync(dir, { recursive: true, force: true });
   await browser.close();
 }
