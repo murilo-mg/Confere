@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Entrar · Confere</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body class="login">
+    <main class="entry">
+      <div class="brand">
+        <svg width="40" height="40" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#174d41" />
+          <path
+            d="M8 12l6 6 10-11M8 21l6 6 15-16"
+            stroke="#c9f594"
+            stroke-width="3"
+            fill="none"
+          /></svg
+        >Confere
+      </div>
+      <h1>Conferência de planilhas</h1>
+      <p>Entre com seu código individual para acessar o piloto privado.</p>
+      <form method="post" action="/entrar">
+        <label for="codigo">Código de acesso</label>
+        <input
+          type="password"
+          id="codigo"
+          name="codigo"
+          required
+          maxlength="80"
+          autocomplete="current-password"
+          spellcheck="false"
+          placeholder="Cole seu código"
+        />
+        <!--error-->
+        <button class="primary">Entrar →</button>
+      </form>
+      <footer>
+        As planilhas ficam nesta aba. A sessão de acesso dura uma hora.
+      </footer>
+    </main>
+  </body>
+</html>

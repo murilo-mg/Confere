@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'self'"
+    />
+    <title>Confere · Conferência de planilhas</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="icon" href="data:," />
+    <script type="module" src="/app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#174d41" />
+            <path
+              d="M8 12l6 6 10-11M8 21l6 6 15-16"
+              stroke="#c9f594"
+              stroke-width="3"
+              fill="none"
+            /></svg
+          >Confere
+        </div>
+        <span class="private">Piloto privado</span
+        ><button id="help">Como usar</button>
+        <form method="post" action="/sair" id="logout" hidden>
+          <button>Sair</button>
+        </form>
+      </div>
+    </header>
+    <main class="wrap">
+      <nav aria-label="Etapas">
+        <span>1 &nbsp; Arquivos</span><span>2 &nbsp; Regras</span
+        ><span>3 &nbsp; Revisão</span>
+      </nav>
+      <p role="alert" id="error" hidden></p>
+      <section id="files">
+        <h1 tabindex="-1">Quais planilhas vamos conferir?</h1>
+        <p>
+          Escolha dois arquivos. A comparação acontece neste navegador, sem
+          enviar as planilhas.
+        </p>
+        <div class="pair" id="sources"></div>
+        <div class="bar controls">
+          <small>CSV em UTF-8 ou XLSX de uma aba · até 4 MB por arquivo</small
+          ><button class="primary" id="next" disabled>Definir regras →</button>
+        </div>
+        <aside>
+          <div>
+            <strong>Experimente com dados fictícios</strong>
+            <p>Escolha um exemplo para explorar as regras e a revisão.</p>
+          </div>
+          <button id="orders">Pedidos e notas</button
+          ><button id="stock">Estoque</button>
+        </aside>
+      </section>
+      <section id="rules" hidden>
+        <h1 tabindex="-1">Como comparar?</h1>
+        <p>
+          Use uma chave de texto para identificar cada registro. Adicione outra
+          se precisar combinar duas colunas.
+        </p>
+        <div id="summary" class="pair"></div>
+        <div id="mapping"></div>
+        <div class="actions">
+          <button id="key">+ Outra chave</button
+          ><button id="field">+ Comparar coluna</button>
+        </div>
+        <p id="repeat" hidden>
+          Os arquivos têm o mesmo conteúdo. Confira se escolheu as duas fontes
+          certas.
+        </p>
+        <label class="check"
+          ><input id="confirm" type="checkbox" />Revisei as fontes, as chaves e
+          as regras.</label
+        >
+        <div class="bar controls">
+          <button id="back">← Arquivos</button
+          ><button class="primary" id="compare" disabled>
+            Conferir agora →
+          </button>
+        </div>
+      </section>
+      <section id="review" hidden>
+        <div class="bar controls">
+          <h1 tabindex="-1">Resultado da conferência</h1>
+          <button id="restart">Nova conferência</button
+          ><button class="primary" id="export">Baixar XLSX ↓</button>
+        </div>
+        <p id="stats" aria-live="polite"></p>
+        <div class="actions filters">
+          <label>Resultado<select id="filter"></select></label>
+          <label>Revisão<select id="decisionFilter"></select></label>
+          <label
+            >Buscar chave<input
+              id="search"
+              type="search"
+              maxlength="180"
+              placeholder="Digite um código"
+          /></label>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Chave</th>
+                <th>Resultado</th>
+                <th>Linhas A / B</th>
+                <th>Decisão</th>
+                <th>Revisar</th>
+              </tr>
+            </thead>
+            <tbody id="list"></tbody>
+          </table>
+        </div>
+        <div class="bar controls">
+          <output id="page"></output><button id="prev">Anterior</button
+          ><button id="more">Próxima</button>
+        </div>
+      </section>
+      <footer>
+        Use dados fictícios no piloto. Ao sair ou recarregar, você perde a
+        revisão. Baixe o relatório antes.
+      </footer>
+    </main>
+    <dialog id="guide">
+      <h2>Como usar o Confere</h2>
+      <p>
+        1. Escolha dois arquivos de teste. Se houver um título antes da tabela,
+        ajuste o número do registro que contém os cabeçalhos.
+      </p>
+      <p>
+        2. Selecione a chave e os campos a comparar. Preserve códigos como
+        texto. Em CSV, use números como 1.234,56 e datas como 21/12/2026 ou
+        2026-12-21. A tolerância é absoluta e inclusiva.
+      </p>
+      <p>
+        3. Abra um grupo para conferir a origem dos valores. A diferença é B
+        menos A. A decisão não altera o resultado calculado.
+      </p>
+      <p>
+        4. Baixe o XLSX com todos os grupos, mesmo os ocultos pelos filtros. O
+        relatório contém os valores das colunas selecionadas. Guarde-o em local
+        seguro.
+      </p>
+      <form method="dialog"><button>Entendi</button></form>
+    </dialog>
+    <dialog id="detail">
+      <h2 id="title"></h2>
+      <p id="status"></p>
+      <div id="evidence"></div>
+      <form id="save">
+        <label>Decisão<select id="decision"></select></label
+        ><label
+          >Observação<textarea id="note" maxlength="500" rows="3"></textarea>
+        </label>
+        <div class="bar controls">
+          <button type="button" id="cancel">Cancelar</button
+          ><button class="primary">Salvar revisão</button>
+        </div>
+      </form>
+    </dialog>
+    <template id="file">
+      <article>
+        <strong></strong>
+        <label class="drop"
+          ><input type="file" accept=".csv,.xlsx" /><svg
+            width="39"
+            height="45"
+            viewBox="0 0 40 46"
+            aria-hidden="true"
+          >
+            <path
+              d="M3 2H25L37 14V43H3Z M25 2V14H37M10 21H30M10 28H30M10 35H30M18 21V35"
+              stroke="currentColor"
+              stroke-width="2"
+              fill="none"
+            />
+          </svg>
+          <b>Escolher arquivo</b><small>ou arraste para cá</small></label
+        >
+        <div class="actions" hidden>
+          <label
+            >Cabeçalho<input type="number" value="1" min="1" max="100"
+          /></label>
+          <label
+            >Separador<select>
+              <option value=";">Ponto e vírgula</option>
+              <option value=",">Vírgula</option>
+              <option value="tab">Tabulação</option>
+            </select></label
+          >
+        </div>
+      </article>
+    </template>
+  </body>
+</html>

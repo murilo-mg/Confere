@@ -62,3 +62,6 @@ jobs:
           "$RUNNER_TEMP/ui/node_modules/.bin/playwright" install --with-deps chromium
           timeout 30s xvfb-run -a .venv/bin/python -m scripts.smoke_launcher
           uv run --locked node scripts/smoke_workbench.mjs "$RUNNER_TEMP/ui/node_modules/playwright/index.mjs"
+          node web/build.mjs
+          node web/test.mjs
+          uv run --locked node web/smoke.mjs "$RUNNER_TEMP/ui/node_modules/playwright/index.mjs"
