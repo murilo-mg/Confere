@@ -1,5 +1,6 @@
 import {
   compare,
+  separator,
   csv,
   table,
   display,
@@ -50,22 +51,109 @@ function step(n) {
 $("help").onclick = () => $("guide").showModal();
 $("logout").hidden = !document.querySelector('meta[name="session"]');
 function ready() {
-  $("next").disabled = !sources.every((s) => s.file && s.data && !s.loading);
+  $("next").disabled = !sources.every(
+    (s) => s.file && s.prepared && !s.loading,
+  );
+}
+const countRows = (t) =>
+  t.records.length + (t.records.length === 1 ? " registro" : " registros");
+function describe(s, t) {
+  const ignored = t.total - t.end;
+  const note =
+    ignored === 0
+      ? ""
+      : ignored === 1
+        ? " · 1 linha final fora da conferência"
+        : " · " + ignored + " linhas finais fora da conferência";
+  const lines =
+    t.end === t.header + 1
+      ? "Linha " + t.end
+      : "Linhas " + (t.header + 1) + " a " + t.end;
+  return (
+    "Cabeçalho na linha " +
+    t.header +
+    " · " +
+    lines +
+    note +
+    (s.excel ? "" : " · " + s.encoding.selectedOptions[0].text)
+  );
 }
 for (const side of ["A", "B"]) {
   const card = $("file").content.firstElementChild.cloneNode(true);
   $("sources").append(card);
   card.querySelector("strong").textContent = "Arquivo " + side;
-  const [input, header] = card.querySelectorAll("input"),
+  const input = card.querySelector("input[type=file]"),
+    header = card.querySelector(".header-row"),
     sep = card.querySelector(".separator"),
     sheet = card.querySelector(".sheet"),
     drop = card.querySelector(".drop");
-  const s = { header, sep, sheet, card };
+  const end = card.querySelector(".end-row"),
+    encoding = card.querySelector(".encoding"),
+    feedback = card.querySelector(".feedback");
+  const s = { header, sep, sheet, card, end, encoding };
+  function refresh() {
+    s.prepared = null;
+    feedback.classList.remove("issue");
+    feedback.textContent = s.sheetIssue || "";
+    if (s.sheetIssue) feedback.classList.add("issue");
+    try {
+      if (s.data != null) {
+        check(!end.validity.badInput, "Confira a última linha.");
+        const rows = s.excel
+          ? s.data
+          : csv(s.data, sep.value === "tab" ? "\t" : sep.value);
+        const t = table(
+          rows,
+          Number(header.value),
+          s.excel,
+          end.value === "" ? rows.length : Number(end.value),
+        );
+        s.prepared = t;
+        feedback.textContent =
+          countRows(t) +
+          " · " +
+          t.names.length +
+          " colunas\n" +
+          describe(s, t) +
+          "\n" +
+          t.names.slice(0, 5).join(" · ") +
+          (t.names.length > 5 ? " …" : "");
+      }
+    } catch (e) {
+      feedback.classList.add("issue");
+      feedback.textContent = e.message;
+    }
+    ready();
+  }
+  function decodeCSV() {
+    s.data = null;
+    try {
+      s.data = new TextDecoder(encoding.value, { fatal: true }).decode(
+        s.buffer,
+      );
+      const delim = separator(s.data);
+      sep.value = delim === "\t" ? "tab" : delim;
+      refresh();
+    } catch {
+      refresh();
+      feedback.classList.add("issue");
+      feedback.textContent =
+        "Codificação inválida. Se o CSV veio do Excel, experimente Windows-1252.";
+    }
+  }
+  encoding.onchange = decodeCSV;
+  header.oninput = end.oninput = sep.onchange = refresh;
   sources.push(s);
   input.setAttribute("aria-label", "Arquivo " + side);
   s.pick = async (file) => {
     message();
+    s.sheetIssue = "";
     s.file = null;
+    s.prepared = null;
+    s.buffer = null;
+    end.value = "";
+    feedback.textContent = "";
+    encoding.value = "utf-8";
     s.data = null;
     s.book = null;
     s.sheetName = "";
@@ -90,12 +178,10 @@ for (const side of ["A", "B"]) {
       );
       const buffer = await file.arrayBuffer(),
         excel = /\.xlsx$/i.test(file.name);
-      const parsed = excel
-        ? await xlsx(buffer)
-        : new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+      const parsed = excel ? await xlsx(buffer) : null;
       if (task !== s.task) return;
       Object.assign(s, {
-        data: excel ? null : parsed,
+        data: null,
         book: excel ? parsed : null,
         excel,
         file,
@@ -104,7 +190,7 @@ for (const side of ["A", "B"]) {
       label.textContent = file.name;
       hint.textContent = "Clique para trocar";
       card.querySelector(".actions").hidden = false;
-      sep.parentElement.hidden = excel;
+      encoding.parentElement.hidden = sep.parentElement.hidden = excel;
       header.value = 1;
       if (excel) {
         sheet.parentElement.hidden = false;
@@ -117,14 +203,7 @@ for (const side of ["A", "B"]) {
           sheet.onchange();
         } else hint.textContent = "Escolha a aba de dados abaixo";
       }
-      if (!excel) {
-        const first = data.split(/\r?\n/, 1)[0];
-        sep.value = first.includes(";")
-          ? ";"
-          : first.includes("\t")
-            ? "tab"
-            : ",";
-      }
+      if (!excel) decodeCSV();
     } catch (e) {
       if (task !== s.task) return;
       label.textContent = "Escolher arquivo";
@@ -146,19 +225,22 @@ for (const side of ["A", "B"]) {
   };
   sheet.onchange = () => {
     message();
+    s.sheetIssue = "";
     s.data = null;
     s.sheetName = "";
+    end.value = "";
+    card.querySelector("small").textContent = "Escolha a aba de dados abaixo";
     if (sheet.value !== "") {
       try {
         s.data = s.book.read(Number(sheet.value));
         s.sheetName = sheet.options[sheet.selectedIndex].text;
         header.value = 1;
-        card.querySelector("small").textContent = "Aba: " + s.sheetName;
+        card.querySelector("small").textContent = "Clique para trocar";
       } catch (e) {
-        message("Arquivo " + side + " · " + e.message);
+        s.sheetIssue = e.message;
       }
     }
-    ready();
+    refresh();
   };
   input.onchange = () => {
     if (input.files[0]) s.pick(input.files[0]);
@@ -201,6 +283,13 @@ function add(type, cols, tol = "0", required = false) {
   });
   const threshold = control("Tolerância", el("input"));
   threshold.value = tol;
+  if (type === "key") {
+    const width = control("Dígitos (opcional)", el("input"));
+    width.className = "width";
+    width.inputMode = "numeric";
+    width.maxLength = 2;
+    width.placeholder = "Só texto";
+  }
   threshold.maxLength = 30;
   kind.onchange = () =>
     (threshold.parentElement.hidden = kind.value !== "decimal");
@@ -220,24 +309,23 @@ function add(type, cols, tol = "0", required = false) {
 function read() {
   return [...$("mapping").children].map((row) => {
     const [type, a, b] = row.querySelectorAll("select");
+    const width = row.querySelector(".width")?.value;
+    check(
+      !width || /^(?:[1-9]|1[0-5])$/.test(width),
+      "A largura da chave deve ser de 1 a 15 dígitos.",
+    );
     return {
       type: type.value,
+      width: width ? Number(width) : null,
       cols: [a.selectedIndex, b.selectedIndex],
       tol: row.querySelector("input").value,
     };
   });
 }
 function prepare(profile) {
-  tables = sources.map(({ data, excel, header, sep }, i) => {
-    try {
-      return table(
-        excel ? data : csv(data, sep.value === "tab" ? "\t" : sep.value),
-        Number(header.value),
-        excel,
-      );
-    } catch (e) {
-      throw Error("Arquivo " + "AB"[i] + " · " + e.message);
-    }
+  tables = sources.map((s) => {
+    check(s.prepared && !s.loading, "Confira os arquivos e os intervalos.");
+    return s.prepared;
   });
   $("summary").replaceChildren(
     ...tables.map((t, i) =>
@@ -248,13 +336,17 @@ function prepare(profile) {
           sources[i].file.name +
           (sources[i].sheetName ? " / " + sources[i].sheetName : "") +
           " · " +
-          t.records.length +
-          " registros",
+          countRows(t) +
+          "\n" +
+          describe(sources[i], t),
       ),
     ),
   );
   const [a, b] = sources.map((s) => new Uint8Array(s.buffer));
-  $("repeat").hidden = a.length !== b.length || !a.every((v, i) => b[i] === v);
+  $("repeat").hidden =
+    sources[0].sheetName !== sources[1].sheetName ||
+    a.length !== b.length ||
+    !a.every((v, i) => b[i] === v);
   $("mapping").replaceChildren();
   if (profile) {
     for (const r of profile.keys)
@@ -281,7 +373,7 @@ for (const id of ["orders", "stock"]) {
     );
     const tasks = sources.map((s) => s.task);
     await Promise.all(picks);
-    if (sources.every((s, i) => s.file && s.task === tasks[i]))
+    if (sources.every((s, i) => s.prepared && s.task === tasks[i]))
       guarded(() => prepare(example.profile));
   };
 }
@@ -386,7 +478,9 @@ function openGroup(g) {
   $("title").textContent = keyText(g);
   $("status").textContent =
     statuses[g.status] +
-    (g.bad ? " · Use uma chave textual preenchida de até 180 caracteres." : "");
+    (g.bad
+      ? " · Confira se a chave está preenchida. Para códigos numéricos do Excel, configure a largura em dígitos."
+      : "");
   const evidence = $("evidence");
   evidence.replaceChildren();
   let i = 0;
@@ -422,7 +516,9 @@ function openGroup(g) {
               .map((r) => {
                 const k = r.cols[s];
                 return (
-                  tables[s].names[k] + " = " + (display(row.values[k]) || "∅")
+                  tables[s].names[k] +
+                  " = " +
+                  (display(row.values[k], r.type) || "∅")
                 );
               })
               .join(" · "),
@@ -456,7 +552,15 @@ function* exportRows() {
     "Arquivo",
     "Registro",
     "Aba",
-    ...rules.map((r) => title(r) + " (" + (types[r.type] || "Chave") + ")"),
+    "Intervalo",
+    ...rules.map(
+      (r) =>
+        title(r) +
+        " (" +
+        (types[r.type] ||
+          (r.width ? "Chave " + r.width + " dígitos" : "Chave")) +
+        ")",
+    ),
     ...fields.map(
       (r) => "B − A · " + title(r) + (r.type === "decimal" ? " ±" + r.tol : ""),
     ),
@@ -474,7 +578,8 @@ function* exportRows() {
           sources[s].file.name,
           row.n,
           sources[s].sheetName,
-          ...rules.map((r) => display(row.values[r.cols[s]])),
+          describe(sources[s], tables[s]),
+          ...rules.map((r) => display(row.values[r.cols[s]], r.type)),
           ...fields.map((_, j) => g.details[j]?.diff ?? ""),
         ];
       }

@@ -139,3 +139,63 @@ assert.match(
 console.log(
   "Worker OK — acesso anônimo, origem, duas chaves, cookie, revogação e saída.",
 );
+
+import { separator, display } from "./core.mjs";
+import { unpackNumber } from "./book.mjs";
+assert.equal(separator('"Produto; descrição",Valor'), ",");
+assert.equal(separator("Referência\tQuantidade"), "\t");
+assert.equal(unpackNumber("1.2345E+2"), "123.45");
+assert.equal(unpackNumber("-1.000000e-6"), "-0.000001");
+assert.equal(unpackNumber("000.5000"), "0.5");
+assert.throws(() => unpackNumber("1E100"));
+assert.equal(test({ number: "123.4500001" }, "123,45"), "invalid");
+assert.equal(
+  test({ number: "46378" }, { number: "44916", date1904: true }, "date"),
+  "matched",
+);
+assert.equal(
+  test({ number: "0", date1904: true }, "1904-01-01", "date"),
+  "matched",
+);
+assert.equal(test({ number: "59" }, "1900-02-28", "date"), "matched");
+assert.equal(test({ number: "60" }, "1900-03-01", "date"), "invalid");
+assert.equal(test({ number: "61" }, "1900-03-01", "date"), "matched");
+assert.equal(test({ number: "46378.5" }, "2026-12-22", "date"), "invalid");
+assert.equal(
+  display({ number: "44916", date1904: true }, "date"),
+  "2026-12-22",
+);
+const range = [["Título"], ["Código", "Valor"], ["001", "10"], ["Total", "10"]];
+range.blocks = [
+  { first: 1, last: 1, why: "Título mesclado" },
+  { first: 4, last: 4, why: "Fórmula" },
+];
+assert.throws(() => table(range, 1, true), /mesclado/);
+assert.throws(() => table(range, 2, true), /Fórmula/);
+assert.throws(() => table(range, 2, true, 5));
+assert.equal(table(range, 2, true, 3).records[0].n, 3);
+const ids = (values) =>
+  table([["Código", "Valor"], ...values.map((id) => [id, "10"])], 1, true);
+const mapping = [
+  { type: "key", cols: [0, 0], width: 3 },
+  { type: "decimal", cols: [1, 1], tol: "0" },
+];
+assert.equal(
+  compare([ids([{ number: "1" }]), ids(["001"])], mapping)[0].status,
+  "matched",
+);
+assert.equal(
+  compare([ids([{ number: "1" }, "001"]), ids(["001"])], mapping)[0].status,
+  "duplicate",
+);
+assert.equal(
+  compare([ids([{ number: "1000" }]), ids(["001"])], mapping)[0].status,
+  "invalid",
+);
+assert.equal(compare([ids(["1"]), ids(["001"])], mapping).length, 2);
+assert.throws(() =>
+  compare([ids(["1"]), ids(["1"])], [{ ...mapping[0], width: 16 }, mapping[1]]),
+);
+console.log(
+  "Dia 8 OK — intervalos, datas 1900/1904, números, chaves e separadores.",
+);

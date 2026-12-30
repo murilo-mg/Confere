@@ -8,7 +8,8 @@ Abra o endereço recebido do operador e use o seu código individual. Escolha
 **Pedidos e notas** ou **Estoque**, revise as regras e abra os resultados.
 A comparação de CSV e XLSX acontece na aba, sem upload de planilhas.
 Baixe o XLSX antes de sair. O piloto usa dados fictícios e não mantém histórico.
-Consulte [acesso, limites e testes](docs/WEB.md).
+Consulte [acesso, limites e testes](docs/WEB.md) e o [guia do Dia 8](docs/DIA_8.md)
+para escolher intervalos, importar CSV e comparar datas e códigos no navegador.
 
 ## Primeira conferência local
 

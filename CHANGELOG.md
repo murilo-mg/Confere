@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## Piloto web — Dia 8, 30/12/2026
+
+- Seleção de intervalo com prévia dos cabeçalhos e contagem de registros.
+- Títulos mesclados e totais com fórmula fora do intervalo.
+- Datas em ISO e nos calendários do Excel de 1900 e 1904.
+- Opção de largura para chaves numéricas e leitura de notação científica.
+- Correção da detecção do separador de CSV e opção Windows-1252.
+- Relatório com aba, intervalo, origem e datas comparadas em ISO.
+
 ## 0.2.0 — Dia 7, 29/12/2026
 
 - Lançador opcional em Tk, exemplos sem janela e histórico com datas locais.

@@ -47,7 +47,7 @@
         </p>
         <div class="pair" id="sources"></div>
         <div class="bar controls">
-          <small>CSV em UTF-8 ou XLSX · até 4 MB por arquivo</small
+          <small>CSV ou XLSX · até 4 MB por arquivo</small
           ><button class="primary" id="next" disabled>Definir regras →</button>
         </div>
         <aside>
@@ -62,8 +62,9 @@
       <section id="rules" hidden>
         <h1 tabindex="-1">Como comparar?</h1>
         <p>
-          Use uma chave de texto para identificar cada registro. Adicione outra
-          se precisar combinar duas colunas.
+          Use uma chave de texto para identificar cada registro. Se a chave do
+          Excel for numérica, informe a largura do código em dígitos. Exemplo: 3
+          transforma o número 1 em 001. Textos permanecem iguais.
         </p>
         <div id="summary" class="pair"></div>
         <div id="mapping"></div>
@@ -132,7 +133,9 @@
       <h2>Como usar o Confere</h2>
       <p>
         1. Escolha dois arquivos de teste. Se houver um título antes da tabela,
-        ajuste o número do registro que contém os cabeçalhos.
+        ajuste o número do registro que contém os cabeçalhos. Para ignorar um
+        rodapé com totais, informe a última linha de dados. Confira o intervalo
+        antes de prosseguir.
       </p>
       <p>
         2. Selecione a chave e os campos a comparar. Preserve códigos como
@@ -184,11 +187,30 @@
           </svg>
           <b>Escolher arquivo</b><small>ou arraste para cá</small></label
         >
-        <div class="actions" hidden>
+        <div class="actions layout" hidden>
           <label hidden>Aba de dados<select class="sheet"></select></label>
           <label
-            >Cabeçalho<input type="number" value="1" min="1" max="100"
+            >Linha do cabeçalho<input
+              class="header-row"
+              type="number"
+              value="1"
+              min="1"
+              max="100"
           /></label>
+          <label
+            >Última linha<input
+              class="end-row"
+              type="number"
+              min="2"
+              max="10100"
+              placeholder="Até o fim"
+          /></label>
+          <label
+            >Codificação<select class="encoding">
+              <option value="utf-8">UTF-8</option>
+              <option value="windows-1252">Windows-1252</option>
+            </select></label
+          >
           <label
             >Separador<select class="separator">
               <option value=";">Ponto e vírgula</option>
@@ -197,6 +219,7 @@
             </select></label
           >
         </div>
+        <output class="feedback" aria-live="polite"></output>
       </article>
     </template>
   </body>

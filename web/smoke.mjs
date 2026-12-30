@@ -101,7 +101,7 @@ try {
               ? "data/examples/pedidos_notas_" + name + ".xlsx"
               : "examples/pedidos_notas/" + name + ".csv",
           );
-        if (excel) await page.locator("input[type=number]").nth(i).fill("3");
+        if (excel) await page.locator(".header-row").nth(i).fill("3");
       }
       await click("#next");
     } else await click("#" + scenario);
@@ -195,10 +195,16 @@ for name,size in [("multi-a",4),("multi-b",4),("multi-large",990)]:
   );
   await sheetChoices.nth(0).selectOption({ label: "Resumo" });
   assert.equal(await page.locator("#next").isEnabled(), false);
-  assert.match(await page.locator("#error").innerText(), /fórmulas/);
+  assert.match(
+    await page.locator(".feedback").first().innerText(),
+    /mescladas/,
+  );
   await sheetChoices.nth(0).selectOption({ label: "Filtro ativo" });
   assert.equal(await page.locator("#next").isEnabled(), false);
-  assert.match(await page.locator("#error").innerText(), /filtros ativos/);
+  assert.match(
+    await page.locator(".feedback").first().innerText(),
+    /filtros ativos/,
+  );
   await sheetChoices.nth(0).selectOption({ label: "Pedidos" });
   await sheetChoices.nth(1).selectOption({ label: "Notas Fiscais" });
   await click("#next");
@@ -246,6 +252,141 @@ for name,size in [("multi-a",4),("multi-b",4),("multi-large",990)]:
   console.log(
     "XLSX OK — seleção de aba, filtros, aba oculta, valores numéricos e 990 registros.",
   );
+  await page.goto(origin);
+  const noNetwork = requests;
+  const a = fileInputs.nth(0),
+    b = fileInputs.nth(1);
+  const feedback = page.locator(".feedback").nth(0);
+  const sendCsv = (input, name, text, encoding = "utf8") =>
+    input.setInputFiles({
+      name,
+      mimeType: "text/csv",
+      buffer: Buffer.from(text, encoding),
+    });
+  await sendCsv(a, "a.csv", "Código,Preço\n001,125\n", "latin1");
+  await feedback.getByText(/Windows-1252/).waitFor();
+  await page.locator(".encoding").first().selectOption("windows-1252");
+  assert.equal(await page.locator(".separator").first().inputValue(), ",");
+  assert.match(await feedback.innerText(), /Código · Preço/);
+  await sendCsv(b, "b.csv", "Ref\tPreço\n001\t125");
+  await page.locator("#next:enabled").waitFor();
+  assert.equal(await page.locator(".separator").nth(1).inputValue(), "tab");
+  await click("#next");
+  await click("#confirm");
+  await click("#compare");
+  assert.equal(await page.locator("#list .matched").count(), 1);
+  assert.equal(requests, noNetwork);
+  execFileSync("python", [
+    "-c",
+    `
+from openpyxl import Workbook
+from openpyxl.utils.datetime import CALENDAR_MAC_1904
+from openpyxl.styles import Font
+from datetime import date
+for sheet in ("mac","win","iso","hidden"):
+    w=Workbook()
+    if sheet=="mac":w.epoch=CALENDAR_MAC_1904
+    w.iso_dates=sheet=="iso"
+    t=w.active
+    t.merge_cells("A1:C1")
+    t["A1"]="RELATÓRIO"
+    t.append(["Pedido","Data","Preço"])
+    t.append([1 if sheet=="mac" else "001",date(2026,12,22),0.000001])
+    t["F2"].font=Font(bold=True)
+    t["C4"]="=SUM(C3:C3)"
+    if sheet=="hidden":t.row_dimensions[3].hidden=True
+    w.save("data/examples/"+sheet+".xlsx")
+from openpyxl.worksheet.table import Table, TableColumn
+from openpyxl.worksheet.filters import AutoFilter, FilterColumn, Filters
+for active in (True,False):
+    w=Workbook()
+    t=w.active
+    t.append(["Pedido","Valor"])
+    t.append(["001",10])
+    tab=Table(displayName="Dados",ref="A1:B2")
+    tab.tableColumns=[TableColumn(id=1,name="Pedido"),TableColumn(id=2,name="Valor")]
+    tab.autoFilter=AutoFilter(ref=tab.ref)
+    if active:tab.autoFilter.filterColumn.append(FilterColumn(colId=0,filters=Filters(filter=["001"])))
+    t.add_table(tab)
+    w.save("data/examples/table-"+str(active)+".xlsx")
+`,
+  ]);
+  await page.goto(origin);
+  await a.setInputFiles("data/examples/table-False.xlsx");
+  await feedback.getByText(/1 registro · 2 colunas/).waitFor();
+  await a.setInputFiles("data/examples/table-True.xlsx");
+  await feedback.getByText(/filtros ativos da tabela/).waitFor();
+  for (const right of ["win", "iso"]) {
+    await page.goto(origin);
+    const start = requests;
+    await a.setInputFiles("data/examples/hidden.xlsx");
+    await feedback.getByText(/mescladas/).waitFor();
+    await page.locator(".header-row").first().fill("2");
+    assert.match(await feedback.innerText(), /oculta/);
+    for (const [i, name] of ["mac", right].entries()) {
+      await fileInputs.nth(i).setInputFiles("data/examples/" + name + ".xlsx");
+      await page
+        .locator(".feedback")
+        .nth(i)
+        .getByText(/mescladas/)
+        .waitFor();
+      await page.locator(".header-row").nth(i).fill("2");
+      assert.match(
+        await page.locator(".feedback").nth(i).innerText(),
+        /fórmulas em C4/,
+      );
+      await page.locator(".end-row").nth(i).fill("3");
+    }
+    await click("#next");
+    assert.match(
+      await page.locator("#summary").innerText(),
+      /fora da conferência/,
+    );
+    await page.fill(".width", "3");
+    await page
+      .locator(".rule")
+      .nth(1)
+      .locator("select")
+      .first()
+      .selectOption("date");
+    await click("#field");
+    await page
+      .locator(".rule")
+      .nth(2)
+      .locator("select")
+      .first()
+      .selectOption("decimal");
+    await click("#confirm");
+    await click("#compare");
+    assert.equal(await page.locator("#list .matched").count(), 1);
+    await click("#list button");
+    assert.match(await page.locator("#evidence").innerText(), /2026-12-22/);
+    await click("#cancel");
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      click("#export"),
+    ]);
+    execFileSync("python", [
+      "-c",
+      `
+import sys,openpyxl
+with open(sys.argv[1],"rb") as f:
+    t=openpyxl.load_workbook(f).active
+    assert t.max_row==3
+    assert t["B2"].value=="001" and t["H2"].value=="3"
+    assert t["K2"].value=="1" and t["K3"].value=="001"
+    assert t["L2"].value==t["L3"].value=="2026-12-22"
+    assert "fora da conferência" in t["J2"].value
+`,
+      await download.path(),
+    ]);
+    assert.equal(requests, start);
+  }
+  console.log(
+    "Dia 8 Chromium OK — CSV Windows-1252, cabeçalho mesclado, rodapé, data ISO, 1904 e chaves.",
+  );
+
+  assert.deepEqual(errors, []);
   await click("#logout button");
   await page.locator("#codigo").waitFor();
   assert.equal((await page.request.get(origin + "/app.mjs")).status(), 401);

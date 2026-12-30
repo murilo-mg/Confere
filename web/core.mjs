@@ -62,11 +62,38 @@ export function csv(text, sep) {
   }
   return rows;
 }
-export function table(rows, header, xlsx = false) {
+export function separator(text) {
+  const counts = new Map([
+    [";", 0],
+    [",", 0],
+    ["\t", 0],
+  ]);
+  let inside = false;
+  for (const c of text) {
+    if (c === '"') inside = !inside;
+    if (inside) continue;
+    if (c === "\n" || c === "\r") break;
+    if (counts.has(c)) counts.set(c, counts.get(c) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0][0];
+}
+export function table(rows, header, xlsx = false, end = rows.length) {
   check(
     Number.isInteger(header) && header >= 1 && header <= 100,
     "Indique um cabeçalho de 1 a 100.",
   );
+  check(
+    Number.isInteger(end) && end > header && end <= rows.length,
+    "A última linha deve estar depois do cabeçalho e dentro das " +
+      rows.length +
+      " linhas do arquivo.",
+  );
+  const blocked = rows.blocks?.find((b) => b.first <= end && b.last >= header);
+  if (blocked)
+    throw Error(
+      blocked.why +
+        ". Ajuste o intervalo ou use uma cópia com valores visíveis e sem mesclagens.",
+    );
   const names = Array.from(rows[header - 1] || [], (x) =>
     typeof x === "string" ? x.trim() : "",
   );
@@ -77,7 +104,7 @@ export function table(rows, header, xlsx = false) {
     "Confira o cabeçalho e o separador. Use pelo menos dois títulos distintos e sem espaços vazios.",
   );
   const records = [];
-  rows.slice(header).forEach((r, i) => {
+  rows.slice(header, end).forEach((r, i) => {
     const n = i + header + 1;
     if (!r.some((v) => v !== "" && v != null)) return;
     check(
@@ -90,7 +117,7 @@ export function table(rows, header, xlsx = false) {
     records.length && records.length <= 10000,
     "Use de 1 a 10 mil registros.",
   );
-  return { names, records };
+  return { names, records, header, end, total: rows.length };
 }
 // Seis casas fixas. Células numéricas XLSX usam ponto e nunca passam por parseFloat.
 function decimal(x) {
@@ -110,8 +137,11 @@ function format(n) {
 }
 function date(x) {
   if (typeof x === "object") {
+    if (!/^\d{1,7}$/.test(x.number)) return null;
     const n = Number(x.number);
-    return Number.isInteger(n) && n > 60 && n <= 2958465 ? n - 25569 : null;
+    if (x.date1904) return n <= 2957003 ? n - 24107 : null;
+    if (n === 0 || n === 60 || n > 2958465) return null;
+    return n - (n < 60 ? 25568 : 25569);
   }
   const iso = /^\d{2}\/\d{2}\/\d{4}$/.test(x)
     ? x.split("/").reverse().join("-")
@@ -122,7 +152,12 @@ function date(x) {
     ? d / 86400000
     : null;
 }
-export function display(x) {
+export function display(x, type) {
+  if (type === "date" && typeof x === "object") {
+    const days = date(x);
+    if (days !== null)
+      return new Date(days * 86400000).toISOString().slice(0, 10);
+  }
   return typeof x === "object" ? x.number.replace(".", ",") : x;
 }
 export function compare(tables, rules) {
@@ -148,16 +183,33 @@ export function compare(tables, rules) {
     );
     return v;
   });
+  for (const r of keys) {
+    if (r.width != null)
+      check(
+        Number.isInteger(r.width) && r.width >= 1 && r.width <= 15,
+        "Indique de 1 a 15 dígitos para a chave numérica.",
+      );
+  }
   let groups = new Map();
   tables.forEach((t, s) =>
     t.records.forEach((row) => {
-      const key = keys.map((r) => row.values[r.cols[s]]);
+      const key = keys.map((r) => {
+        const value = row.values[r.cols[s]];
+        if (r.width == null || typeof value === "string") return value;
+        if (!/^\d{1,15}$/.test(value.number) || value.number.length > r.width)
+          return value;
+        return value.number.padStart(r.width, "0");
+      });
       const bad = key.some(
         (x) => typeof x !== "string" || !x.trim() || x.length > 180,
       );
       const id = bad ? s + "-" + row.n : JSON.stringify(key);
       if (!groups.has(id))
-        groups.set(id, { key: key.map(display), bad, rows: [[], []] });
+        groups.set(id, {
+          key: key.map((x) => display(x)),
+          bad,
+          rows: [[], []],
+        });
       groups.get(id).rows[s].push(row);
     }),
   );

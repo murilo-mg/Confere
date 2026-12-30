@@ -22,25 +22,27 @@ títulos e configure os campos. O relatório inclui nomes dos arquivos,
 registros de origem, valores escolhidos e observações em texto. Proteja as
 cópias baixadas. A decisão humana fica separada do resultado calculado.
 
+Consulte o [guia do Dia 8](DIA_8.md) para planilhas com títulos e totais.
+
 ## Limites desta edição
 
 - Até 4 MiB por arquivo, 10 mil registros de dados, 64 colunas, 100 mil
   células e 2.048 caracteres por célula. Até oito regras, sem reutilizar
   uma coluna. Linhas totalmente vazias são ignoradas.
-- CSV em UTF-8 com vírgula, ponto e vírgula ou tabulação. Aspas duplas
+- CSV em UTF-8 ou Windows-1252 com vírgula, ponto e vírgula ou tabulação. Aspas duplas
   protegem separadores e quebras de linha. A posição é o registro lógico.
 - XLSX com seleção de uma aba visível por arquivo, ZIP com até 128 entradas e 16 MiB
-  descompactados no total. Na aba selecionada, use valores, sem fórmulas,
-  mesclagens, filtros ativos, links ou linhas ocultas. Filtros sem critérios
-  são aceitos. Abas auxiliares não participam da comparação. Formatos complexos podem ser recusados.
-- A chave deve ser textual, com até 180 caracteres por parte. Um número
-  exibido pelo Excel com zeros à esquerda não é uma chave textual.
-  Preserve códigos como texto já na origem.
+  descompactados no total. O intervalo escolhido exige valores, sem fórmulas,
+  mesclagens, links ou linhas ocultas. Filtros ativos e colunas ocultas
+  bloqueiam a aba. Filtros sem critérios são aceitos. Abas auxiliares não participam da comparação. Formatos complexos podem ser recusados.
+- A chave padrão é textual, com até 180 caracteres por parte. Para aceitar
+  também inteiros não negativos do XLSX, informe de 1 a 15 dígitos.
+  Preserve códigos como texto já na origem sempre que possível.
 - Texto exato distingue maiúsculas, acentos e espaços. Decimais textuais
   seguem pt-BR, até seis casas. A tolerância é absoluta e inclusiva.
   As datas aceitam DD/MM/AAAA, AAAA-MM-DD ou números inteiros do Excel
-  no sistema 1900 a partir de 01/03/1900. O valor exibido na evidência
-  numérica é o dado armazenado, sem o estilo da planilha.
+  nos sistemas 1900 e 1904, exceto o dia fictício 60 do sistema 1900.
+  Datas seriadas válidas são exibidas em ISO na regra de data.
 - Os resultados usam memória da aba. Não há histórico, sincronização ou
   retomada. O motor Python, a API de loopback e os manifestos continuam
   na versão local. Não exponha a porta local à internet.
