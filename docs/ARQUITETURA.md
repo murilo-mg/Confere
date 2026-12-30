@@ -153,6 +153,27 @@ snapshot dos eventos e uma thread, sem mais de uma geração simultânea.
 MVP de revisão local, não sistema multiusuário; fronteiras de rede permanecem
 fechadas.
 
+## Bancada e fronteira de execução (Dias 5–6)
+
+```mermaid
+flowchart LR
+  CLI[Seleção local de 3 caminhos] --> AUTH[Sessão loopback protegida]
+  AUTH --> P[Worker: prévia sem valores]
+  P --> U[Confirmação do operador]
+  U --> W[Worker: comparação e hashes]
+  W --> V[Validação final no pai]
+  V --> R[Revisão e exportação v1]
+  R --> D[(Diretório privado por execução)]
+```
+
+Nenhum endpoint aceita paths ou upload. A transição para revisão só ocorre
+depois de validar manifesto, hashes, perfil, contagens e associação ao ID.
+Um flock por raiz, subprocesso limitado por etapa e armazenamento dedicado
+por execução permitem cancelamento, descarte e retomada local. O processo
+principal também consome memória e a exportação é em thread, portanto não
+há isolamento multiusuário nem sandbox de segurança completo. Ver
+[Dia 5](DIA_5.md) e [Dia 6](DIA_6.md).
+
 ## Planejamento de testes
 
 Os gabaritos versionados são independentes da implementação do motor. Testes

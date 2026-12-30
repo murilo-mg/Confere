@@ -58,6 +58,9 @@ class ReviewStore:
         manifest_hash: str,
         result_ids: set[str],
         path: Path | None = None,
+        *,
+        max_db_bytes: int | None = None,
+        bound_report_hash: str | None = None,
     ):
         self.run_id = run_id
         self.manifest_hash = manifest_hash
@@ -65,6 +68,8 @@ class ReviewStore:
         self.persistent = path is not None
         self.lock = RLock()
         fresh = path is None or _private_database(path)
+        if path is not None and max_db_bytes is not None and path.stat().st_size > max_db_bytes:
+            raise ReviewLimit("banco excede orçamento local")
         self.db = sqlite3.connect(
             ":memory:" if path is None else str(path),
             check_same_thread=False,
@@ -73,6 +78,12 @@ class ReviewStore:
         )
         try:
             self.db.execute("PRAGMA trusted_schema=OFF")
+            if max_db_bytes is not None:
+                page_size = self.db.execute("PRAGMA page_size").fetchone()[0]
+                limit = max_db_bytes // page_size
+                actual = self.db.execute(f"PRAGMA max_page_count={limit}").fetchone()[0]
+                if not 1 <= actual <= limit:
+                    raise ReviewLimit("banco excede orçamento local")
             if fresh:
                 self.db.executescript(f"""
                     BEGIN;
@@ -93,10 +104,38 @@ class ReviewStore:
                 or self.db.execute("PRAGMA user_version").fetchone()[0] != 1
             ):
                 raise ValueError("banco não pertence ao histórico Confere v1")
+            if bound_report_hash is not None:
+                self._bind_run(bound_report_hash, fresh=fresh)
             self.events()  # validar associação e limites antes de iniciar interface
         except BaseException:
             self.db.close()
             raise
+
+    def _bind_run(self, report_hash: str, *, fresh: bool) -> None:
+        """Um banco da bancada pertence a uma única execução, mesmo sem decisões."""
+        expected = (self.run_id, self.manifest_hash, report_hash)
+        if fresh:
+            self.db.execute(
+                "CREATE TABLE run_binding (id INTEGER PRIMARY KEY CHECK(id=1), "
+                "run_id TEXT NOT NULL, manifest_hash TEXT NOT NULL, report_hash TEXT NOT NULL)"
+            )
+            self.db.execute("INSERT INTO run_binding VALUES(1,?,?,?)", expected)
+        if self.db.execute("PRAGMA integrity_check(1)").fetchone() != ("ok",):
+            raise ValueError("histórico inconsistente")
+        if not self.db.execute(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='run_binding'"
+        ).fetchone():
+            raise ValueError("histórico sem vínculo de execução")
+        row = self.db.execute(
+            "SELECT run_id,manifest_hash,report_hash FROM run_binding WHERE id=1"
+        ).fetchone()
+        if (
+            row != expected
+            or self.db.execute(
+                "SELECT 1 FROM events WHERE manifest_hash<>? LIMIT 1", (self.manifest_hash,)
+            ).fetchone()
+        ):
+            raise ValueError("histórico incompatível com execução")
 
     def close(self) -> None:
         with self.lock:
@@ -200,6 +239,7 @@ class ReviewStore:
                 )
                 self.db.execute("COMMIT")
             except BaseException:
-                self.db.execute("ROLLBACK")
+                if self.db.in_transaction:
+                    self.db.execute("ROLLBACK")
                 raise
         return event

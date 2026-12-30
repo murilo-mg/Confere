@@ -154,6 +154,7 @@ function renderList(data){
     const checks=el("td",item.check_count?number(item.failed_checks)+"/"+number(item.check_count)+" fora ou pend.":"—","checks-count");
     const review=el("td");review.append(decisionPill(item.decision));
     const action=el("td"),button=el("button","→","row-open");
+    button.dataset.group=item.result_id;
     button.type="button";button.setAttribute("aria-label","Abrir grupo "+item.result_id);
     button.addEventListener("click",()=>openDetail(item.result_id,button));action.append(button);
     tr.append(key,status,el("td",number(item.left_count)),el("td",number(item.right_count)),checks,review,action);
@@ -258,7 +259,10 @@ function openDetail(id,opener){
 $("close-detail").addEventListener("click",()=>$("detail").close());
 $("detail").addEventListener("close",()=>{
   state.selected=null;state.detailSeq++;
-  if(state.opener?.isConnected)state.opener.focus();else $("query").focus();
+  const opener=[...$("rows").querySelectorAll(".row-open")].find(
+    button=>button.dataset.group===state.opener?.dataset.group
+  );
+  (opener||$("query")).focus();
 });
 $("reload-detail").onclick=()=>{state.historyPage=state.leftPage=state.rightPage=1;loadDetail(true);};
 $("review-form").addEventListener("submit",async event=>{

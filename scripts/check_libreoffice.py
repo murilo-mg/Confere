@@ -24,8 +24,6 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="confere-calc-") as temp:
         directory = Path(temp)
         src = directory / "input.xlsx"
-        out = directory / "out"
-        out.mkdir()
         workbook = Workbook()
         sheet = workbook.active
         sheet.title = "Dados"
@@ -33,22 +31,6 @@ def main() -> None:
         sheet.append(["000123", 123.45, date(2026, 12, 22)])
         sheet["B2"].number_format = "#,##0.00"
         workbook.save(src)
-        subprocess.run(
-            [
-                executable,
-                "--headless",
-                f"-env:UserInstallation={(directory / 'profile').as_uri()}",
-                "--convert-to",
-                "xlsx",
-                "--outdir",
-                str(out),
-                str(src),
-            ],
-            check=True,
-            capture_output=True,
-            timeout=45,
-        )
-        target = out / src.name
         region = {"format": "xlsx", "sheet": "Dados", "last_column": 3}
 
         def column(index, header):
@@ -83,13 +65,46 @@ def main() -> None:
                 }
             )
         )
-        result = prepare_pair(profile, src, target, show_values=True)
         expected = ["000123", "123.45", "2026-12-22"]
-        for side in ("left", "right"):
-            assert result[side]["rows_ready"] == 1
-            assert [v["normalized"] for v in result[side]["preview"][0]["values"]] == expected
-        assert inspect_path(target)["sheets"][0]["last_row"] == 2
-        print(json.dumps({"libreoffice": version, "canonical_values": expected, "result": "ok"}))
+        # O filtro escolhido pela extensão varia. Exercitar a escolha automática
+        # e as duas variantes sem misturar arquivos de conversões anteriores.
+        filters = ("xlsx", "xlsx:Calc MS Excel 2007 XML", "xlsx:Calc Office Open XML")
+        for index, conversion in enumerate(filters):
+            out = directory / f"out-{index}"
+            out.mkdir()
+            subprocess.run(
+                [
+                    executable,
+                    "--headless",
+                    f"-env:UserInstallation={(directory / 'profile').as_uri()}",
+                    "--convert-to",
+                    conversion,
+                    "--outdir",
+                    str(out),
+                    str(src),
+                ],
+                check=True,
+                capture_output=True,
+                timeout=45,
+            )
+            target = out / src.name
+            if not target.is_file():
+                raise RuntimeError(f"O LibreOffice não gerou XLSX com {conversion}")
+            result = prepare_pair(profile, src, target, show_values=True)
+            for side in ("left", "right"):
+                assert result[side]["rows_ready"] == 1
+                assert [v["normalized"] for v in result[side]["preview"][0]["values"]] == expected
+            assert inspect_path(target)["sheets"][0]["last_row"] == 2
+        print(
+            json.dumps(
+                {
+                    "libreoffice": version,
+                    "canonical_values": expected,
+                    "filters": filters,
+                    "result": "ok",
+                }
+            )
+        )
 
 
 if __name__ == "__main__":

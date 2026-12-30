@@ -98,23 +98,11 @@ def _references(result: Result, side: Literal["left", "right"], page: int) -> di
     }
 
 
-def create_review_app(
-    comparison: Comparison, store: ReviewStore, token: str, port: int, *, demo: bool = False
-) -> FastAPI:
-    app = FastAPI(title="Confere local", docs_url=None, redoc_url=None, openapi_url=None)
-    manifest = comparison.manifest
-    results = {result.result_id: result for result in manifest.results}
-    if (
-        store.run_id != manifest.run_id
-        or store.manifest_hash != hashlib.sha256(comparison.payload).hexdigest()
-        or store.result_ids != results.keys()
-    ):
-        raise ValueError("histórico incompatível com execução")
-    export_lock = asyncio.Lock()
+def install_boundary(app: FastAPI, token: str, port: int) -> None:
     host = f"127.0.0.1:{port}"
     origin = f"http://{host}"
 
-    # A interface deve ser servida somente pelo comando review e bind loopback.
+    # Os comandos review e workbench servem apenas em loopback.
     @app.middleware("http")
     async def boundary(request: Request, call_next):
         received = request.headers.get("x-confere-token", "")
@@ -125,6 +113,12 @@ def create_review_app(
             response = JSONResponse({"detail": "Origem local obrigatória."}, status_code=403)
         elif request.url.path.startswith("/api/") and not authorized:
             response = JSONResponse({"detail": "Sessão local não autorizada."}, status_code=401)
+        elif (
+            request.url.path.startswith("/api/")
+            and request.method not in ("GET", "HEAD", "OPTIONS")
+            and source != origin
+        ):
+            response = JSONResponse({"detail": "Origem local obrigatória."}, status_code=403)
         else:
             try:
                 response = await call_next(request)
@@ -148,6 +142,29 @@ def create_review_app(
     @app.exception_handler(RequestValidationError)
     async def invalid_request(_request: Request, _exc: RequestValidationError):
         return JSONResponse({"detail": "Parâmetros inválidos."}, status_code=422)
+
+
+def create_review_app(
+    comparison: Comparison,
+    store: ReviewStore,
+    token: str,
+    port: int,
+    *,
+    demo: bool = False,
+    retained: bool | None = None,
+) -> FastAPI:
+    app = FastAPI(title="Confere local", docs_url=None, redoc_url=None, openapi_url=None)
+    manifest = comparison.manifest
+    results = {result.result_id: result for result in manifest.results}
+    if (
+        store.run_id != manifest.run_id
+        or store.manifest_hash != hashlib.sha256(comparison.payload).hexdigest()
+        or store.result_ids != results.keys()
+    ):
+        raise ValueError("histórico incompatível com execução")
+    export_lock = asyncio.Lock()
+    install_boundary(app, token, port)
+    origin = f"http://127.0.0.1:{port}"
 
     @app.get("/")
     async def home():
@@ -179,7 +196,7 @@ def create_review_app(
                 r.result_id in latest and latest[r.result_id].decision is ReviewDecision.INVESTIGATE
                 for r in pending
             ),
-            "persistent": store.persistent,
+            "persistent": store.persistent if retained is None else retained,
             "demo": demo,
         }
 
@@ -281,9 +298,16 @@ def create_review_app(
         try:
             data = validate_json(DecisionInput, bytes(body), max_bytes=MAX_REQUEST_BYTES)
             note = data.note.strip() if data.note else None
-            if note and any(ord(char) < 32 and char not in "\n\r\t" for char in note):
-                raise ValueError("nota contém controle")
+            if note and any(
+                (ord(char) < 32 and char not in "\n\r\t") or ord(char) in (0xFFFE, 0xFFFF)
+                for char in note
+            ):
+                raise HTTPException(422, "Remova caracteres incompatíveis com XLSX da nota.")
             event = store.add(result_id, data.decision, note or None, data.expected_review_id)
+        except sqlite3.Error as exc:
+            if getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL:
+                raise HTTPException(507, "Espaço insuficiente. Decisão não salva.") from exc
+            raise
         except ReviewConflict as exc:
             raise HTTPException(409, "A decisão mudou. Reabra o resultado.") from exc
         except ReviewLimit as exc:

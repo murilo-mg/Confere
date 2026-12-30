@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Confere — Nova conferência</title>
+  <link rel="stylesheet" href="/setup.css">
+  <script src="/setup.js" defer></script>
+</head>
+<body>
+  <header><a href="/setup" class="brand">✓ confere<span>.</span></a><span class="local">Sessão local · sem envio à internet</span></header>
+  <main>
+    <h1>Preparar conferência</h1>
+    <p>Confira os arquivos, as colunas e as regras antes de comparar.</p>
+    <ol class="steps" aria-label="Etapas">
+      <li id="step1" aria-current="step">Preparar fontes</li><li id="step2">Confirmar regras</li><li id="step3">Revisar resultados</li>
+    </ol>
+    <section class="panel" aria-labelledby="state-title">
+      <div class="panel-head"><div><h2 id="state-title">Aguardando sessão</h2><p id="message" role="status" aria-live="polite">Carregando…</p></div><button class="secondary" id="cancel" hidden>Cancelar</button></div>
+      <div id="error" role="alert" class="error" hidden></div>
+      <button id="retry" class="secondary" hidden>Consultar estado novamente</button>
+      <button id="prepare" hidden>Validar fontes e perfil</button>
+      <div id="report" hidden>
+        <h3 id="profile"></h3><code id="profile-sha" class="hash"></code>
+        <div id="sources" class="sources"></div>
+        <h3>Chaves e regras confirmadas no cabeçalho</h3>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Regras de comparação"><table><thead><tr><th>Regra</th><th>Fonte A</th><th>Fonte B</th><th>Critério</th></tr></thead><tbody id="rules"></tbody></table></div>
+        <p class="muted">Campos pendentes não são aprovados automaticamente. Os valores das células não aparecem nesta prévia. Se algum arquivo ou o perfil mudar, a execução será recusada.</p>
+        <label class="confirmation error" id="identical" hidden><input type="checkbox" id="confirm-identical"> A e B têm conteúdo idêntico. Quero comparar esses arquivos mesmo assim.</label>
+        <label class="confirmation" id="confirmation" hidden><input type="checkbox" id="confirm"> Confirmei as fontes, regiões e regras de comparação.</label>
+        <button id="compare" disabled hidden>Executar conferência</button>
+      </div>
+      <a class="button" href="/" id="review" hidden>Abrir revisão dos resultados</a>
+      <p id="retention" class="muted"></p>
+    </section>
+    <footer>Confere não modifica os arquivos originais. Para selecionar outros arquivos, encerre a sessão e inicie outra.</footer>
+  </main>
+</body>
+</html>

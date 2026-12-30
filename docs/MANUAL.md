@@ -1,7 +1,67 @@
-# Manual de desenvolvimento — estado atual
+# Manual do Confere 0.2.0
 
-O Dia 3 permite inspecionar, preparar e comparar planilhas localmente. O
-resultado é um resumo e, opcionalmente, um manifesto JSON verificável.
+## Usar a bancada
+
+Em Linux com Python 3.12 ou 3.13, uv e ambiente gráfico, abra o terminal na
+raiz do projeto e execute `uv run --locked python -m confere iniciar`.
+Para verificar a instalação gráfica, `uv run --locked python -m tkinter`
+deve mostrar uma janela. Feche essa janela após o teste.
+
+1. Escolha um dos dois perfis sintéticos ou selecione **Outro perfil JSON**.
+   O perfil define os dois formatos, as regiões, as chaves e as tolerâncias.
+   Um perfil válido pode estar errado para sua tarefa. Revise as regras com o operador.
+2. Para ensaiar, escolha **Usar arquivos de exemplo**. Com um perfil próprio,
+   use **Selecionar A e B**. Cancelar um dos diálogos volta à janela.
+   Confira a ordem das fontes antes de aceitar. Diferenças usam B menos A.
+3. Se precisar retomar, marque a opção de guardar antes da seleção.
+   Abra o link completo impresso no terminal, sem repassá-lo. Na prévia,
+   confira as linhas, as colunas usadas e as ignoradas dentro da região.
+   Fontes com o mesmo conteúdo exigem confirmação adicional na bancada.
+4. Execute, abra os resultados e use a busca pela chave ou pelo grupo.
+   O detalhe mostra as referências. Salvar uma decisão preserva a classificação
+   original. Exporte o XLSX e verifique as abas Grupos, Verificações e Revisões.
+5. Encerre com Ctrl+C no terminal. Fechar a aba deixa o processo ativo.
+   O arquivo baixado permanece no computador. Na próxima abertura do lançador,
+   use **Reabrir** ou **Excluir** no histórico. A limpeza de execuções com 24 h
+   de idade ocorre ao abrir o histórico, a bancada ou o comando `runs`.
+   O horário apresentado usa o fuso do computador.
+
+Sem Tk, execute um dos exemplos temporários abaixo. Para fontes próprias
+sem janela, use `workbench` conforme a seção dos Dias 5 e 6.
+
+```bash
+uv run --locked python -m confere iniciar --demo pedidos_notas
+# Depois de encerrar o primeiro exemplo com Ctrl+C
+uv run --locked python -m confere iniciar --demo estoque
+```
+
+Se uma etapa falhar, confira a posição indicada. Em CSV, um registro pode ocupar
+mais de uma linha física. Verifique separadores e aspas para larguras diferentes.
+Confira a aba, a posição e a grafia dos títulos para erros de cabeçalho.
+Reinicie depois de ajustar o perfil ou uma cópia autorizada dos arquivos.
+Se a porta estiver ocupada, use `--port 8767`. Se o histórico estiver ocupado,
+encerre a sessão anterior. Não remova os arquivos de controle manualmente.
+
+## Verificação completa no computador
+
+`bash scripts/checkup.sh` usa uv, Node, Tk com display ou Xvfb, Playwright com
+Chromium e LibreOffice. A auditoria consulta o OSV pela rede. Se Playwright
+não estiver nas dependências locais, passe o caminho de seu módulo instalado
+como primeiro argumento. Uma etapa ausente ou reprovada deixa código de saída
+diferente de zero. O ensaio gráfico usa arquivos fictícios. Para instalar
+Playwright em uma pasta temporária de teste, se necessário, use os comandos abaixo.
+
+```bash
+ui=$(mktemp -d)
+npm install --prefix "$ui" --no-audit --no-fund --ignore-scripts playwright@1.62.1
+"$ui/node_modules/.bin/playwright" install chromium
+bash scripts/checkup.sh "$ui/node_modules/playwright/index.mjs"
+```
+
+## Desenvolvimento
+
+Os Dias 5 e 6 integram preparação e comparação com revisão e retenção local.
+A CLI dos dias anteriores permanece disponível.
 
 Na raiz do repositório, com Python 3.12 ou 3.13 e uv:
 
@@ -193,3 +253,15 @@ como históricas, testes e gabaritos independentes atualizados.
 Não versionar documentos reais, credenciais, bancos, arquivos temporários ou
 exportações. A documentação é mantida junto ao código, não por sincronização
 automática de texto; revisão e CI são parte do fluxo de cada mudança.
+
+
+## Bancada operacional (Dias 5–6)
+
+Consulte [Dia 5](DIA_5.md) para executar o exemplo seguro e
+[Dia 6](DIA_6.md) para listar, retomar e excluir execuções retidas.
+Use `--workspace` apenas para uma pasta vazia e privada dedicada fora de
+áreas compartilhadas. A raiz padrão `data/workbench` fica fora do Git.
+O limite de 24 h é elegibilidade para limpeza na próxima invocação, não
+temporizador de destruição em sessão ativa. Não copie a pasta para backups
+não autorizados. Para mudar fontes/perfil, encerre a sessão e reinicie.
+Se houver erro, confira o perfil e os arquivos; não tente contornar limites.

@@ -52,9 +52,31 @@ def main(argv: list[str] | None = None) -> int:
     source.add_argument("--manifest", type=Path, help="manifesto local validado")
     review.add_argument("--db", type=Path, help="histórico SQLite privado opcional")
     review.add_argument("--port", type=int, default=8765)
+    start = commands.add_parser("iniciar", help="selecionar arquivos ou reabrir histórico local")
+    start.add_argument("--demo", choices=["pedidos_notas", "estoque"], help="exemplo sem janela")
+    start.add_argument("--workspace", type=Path, default=Path("data/workbench"))
+    start.add_argument("--port", type=int, default=8765)
+    workbench = commands.add_parser("workbench", help="preparar, conferir e revisar localmente")
+    mode = workbench.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--profile", type=Path)
+    mode.add_argument("--resume", help="ID de execução local retida")
+    workbench.add_argument("--left", type=Path)
+    workbench.add_argument("--right", type=Path)
+    workbench.add_argument("--workspace", type=Path, default=Path("data/workbench"))
+    workbench.add_argument(
+        "--keep", action="store_true", help="reter resultado; limpeza após 24h na próxima abertura"
+    )
+    workbench.add_argument("--port", type=int, default=8765)
+    runs = commands.add_parser("runs", help="listar e excluir execuções gerenciadas")
+    runs.add_argument("--workspace", type=Path, default=Path("data/workbench"))
+    runs.add_argument("--delete", help="excluir execução pelo ID")
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "iniciar":
+            from confere.launcher import launch
+
+            return launch(args.workspace, args.port, args.demo)
         if args.command == "inspect":
             if (args.encoding is None) != (args.delimiter is None):
                 raise IngestError("csv_dialect", "especifique codificação e delimitador juntos")
@@ -83,6 +105,25 @@ def main(argv: list[str] | None = None) -> int:
             if args.manifest is not None:
                 write_manifest(comparison, args.manifest)
             print(json.dumps(summary, ensure_ascii=False, indent=2))
+        elif args.command == "workbench":
+            from confere.workbench import serve_workbench
+
+            if args.profile and (args.left is None or args.right is None):
+                raise ValueError("informe as duas fontes")
+            if args.resume and (args.left or args.right or args.keep):
+                raise ValueError("retomada não aceita novas fontes")
+            inputs = (args.profile, args.left, args.right) if args.profile else None
+            serve_workbench(args.workspace, inputs, args.resume, args.keep, args.port)
+        elif args.command == "runs":
+            from confere.workspace import RUN_ID, Workspace
+
+            if args.delete is not None and not RUN_ID.fullmatch(args.delete):
+                raise ValueError("ID de exclusão inválido")
+            with Workspace(args.workspace) as workspace:
+                expired = workspace.purge_expired()
+                if args.delete:
+                    workspace.remove(args.delete)
+                print(json.dumps({"expired_removed": expired, "runs": workspace.list()}, indent=2))
         elif args.command == "review":
             from confere.review_app import serve_review
 

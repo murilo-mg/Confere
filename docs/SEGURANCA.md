@@ -106,6 +106,27 @@ de rede/disco, autenticação ou autorização. Esses controles continuam obriga
 - Preview HTML usa apenas corpus fictício, sem rede ou persistência; não
   utilizar como aplicação real.
 
+## Controles adicionais dos Dias 5 e 6
+
+- Workbench: origens locais exatas, token por sessão, rotas de ação sem
+  corpo, nenhuma API de caminho/upload. Seleção de arquivos no terminal.
+- Processos de preparação/comparação têm tetos de CPU, AS, tamanho de arquivo,
+  prazo de parede e cancelamento. Processo filho sem shell e ambiente mínimo.
+  Não há isolamento de UID, namespace, filesystem ou rede contra código
+  comprometido; não é um sandbox. A exportação continua em thread.
+- Diretório privado dedicado com bloqueio local, arquivos não reutilizados,
+  manifesto validado e SQLite por execução. Retenção opt-in; exclusão normal
+  da execução temporária e limpeza dos diretórios elegíveis após 24 h na
+  próxima invocação. Limite de oito execuções por raiz, 24 MiB no arquivo
+  principal SQLite; journals, exportações e memória do servidor não estão
+  sob uma quota agregada. Ancestrais confiáveis; sem FS de rede.
+- O manifesto confirma conteúdo, não autenticidade externa. Mudança detectada
+  após a prévia impede publicação; não existe bloqueio dos originais contra
+  outros programas. Ausência de resultado parcial não prova segurança hostil.
+- Não abrir serviço remoto até implantar identidade, autorização por objeto,
+  upload e worker realmente isolados, quotas globais, política de retenção
+  e testes de acesso cruzado. Ver [Dia 6](DIA_6.md).
+
 ## Dados e operação
 
 - Usar exclusivamente exemplos sintéticos ou anonimizados até autorização da empresa.

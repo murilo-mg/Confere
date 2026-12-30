@@ -30,6 +30,15 @@ R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
 REL_ID = "{" + R[:-1] + "}id"
 OFFICE_MIME = "application/vnd.openxmlformats-officedocument."
 MIME = OFFICE_MIME + "spreadsheetml."
+# MS-OI29500 §15.2.12.1: o padrão e o Office usam URIs diferentes.
+# Aceitar só os dois identificadores literais para os metadados da raiz.
+CORE_REL_TYPES = frozenset(
+    {
+        "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+        "http://schemas.openxmlformats.org/officedocument/2006/relationships/metadata/core-properties",
+    }
+)
+REL_MIME = "application/vnd.openxmlformats-package.relationships+xml"
 SHEET_PATH = re.compile(r"xl/worksheets/sheet[1-9][0-9]*\.xml")
 THEME_PATH = re.compile(r"xl/theme/theme[1-9][0-9]*\.xml")
 REQUIRED = {"[Content_Types].xml", "_rels/.rels", "xl/workbook.xml", "xl/_rels/workbook.xml.rels"}
@@ -529,7 +538,7 @@ class XlsxBook:
                 # proibindo seu conteúdo; aceitamos só a declaração inerte.
                 allowed_defaults = {
                     "xml": "application/xml",
-                    "rels": "application/vnd.openxmlformats-package.relationships+xml",
+                    "rels": REL_MIME,
                     "fntdata": "application/x-fontdata",
                     "jpeg": "image/jpeg",
                     "png": "image/png",
@@ -549,7 +558,11 @@ class XlsxBook:
                 raise _problem("xlsx_type", "metadado de tipo não suportado")
         if not {"xml", "rels"} <= defaults:
             raise _problem("xlsx_type", "tipos padrão XML/rels ausentes")
+        # O Calc 24.2 também declara explicitamente os dois arquivos .rels.
+        # Essas declarações opcionais devem repetir o tipo padrão obrigatório.
         expected = {
+            "/_rels/.rels": REL_MIME,
+            "/xl/_rels/workbook.xml.rels": REL_MIME,
             "/xl/workbook.xml": MIME + "sheet.main+xml",
             "/xl/styles.xml": MIME + "styles+xml",
             "/xl/sharedStrings.xml": MIME + "sharedStrings+xml",
@@ -598,7 +611,6 @@ class XlsxBook:
                 "xl/styles.xml": R + "styles",
                 "xl/sharedStrings.xml": R + "sharedStrings",
                 "xl/calcChain.xml": R + "calcChain",
-                "docProps/core.xml": "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
                 "docProps/app.xml": R + "extended-properties",
                 "docProps/custom.xml": R + "custom-properties",
             }
@@ -606,8 +618,13 @@ class XlsxBook:
                 allowed[path] = R + "worksheet"
             if THEME_PATH.fullmatch(path):
                 allowed[path] = R + "theme"
+            compatible = (
+                typ in CORE_REL_TYPES
+                if path == "docProps/core.xml" and name == "_rels/.rels"
+                else allowed.get(path) == typ
+            )
             if (
-                allowed.get(path) != typ
+                not compatible
                 or (prefix == "" and path.startswith("xl/") and path != "xl/workbook.xml")
                 or (prefix and not path.startswith("xl/"))
             ):

@@ -480,3 +480,88 @@ def test_conditional_date_format_does_not_guess_branch(tmp_path):
     book.save(path)
     report = inspect_path(path, sheet="Dados", show_values=True)
     assert report["preview"][1]["cells"][1]["kind"] == "error"
+
+
+REL_MIME = "application/vnd.openxmlformats-package.relationships+xml"
+REL_PARTS = ("/_rels/.rels", "/xl/_rels/workbook.xml.rels")
+
+
+def with_overrides(workbook, entries):
+    extra = "".join(
+        f'<Override PartName="{name}" ContentType="{mime}"/>' for name, mime in entries
+    ).encode()
+    return rewrite(
+        workbook, {"[Content_Types].xml": lambda b: b.replace(b"</Types>", extra + b"</Types>")}
+    )
+
+
+@pytest.mark.parametrize("parts", [REL_PARTS[:1], REL_PARTS[1:], REL_PARTS])
+def test_calc_explicit_relationship_types(workbook, parts):
+    expected = prepare_pair(profile(), workbook, workbook, show_values=True)
+    workbook.write_bytes(with_overrides(workbook, [(name, REL_MIME) for name in parts]))
+    actual = prepare_pair(profile(), workbook, workbook, show_values=True)
+    assert actual["right"]["preview"] == expected["right"]["preview"]
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        [(REL_PARTS[0], "application/xml")],
+        [(REL_PARTS[1], "text/plain")],
+        [(REL_PARTS[0], REL_MIME)] * 2,
+        [("/[Content_Types].xml", REL_MIME)],
+        [("/xl/worksheets/_rels/sheet1.xml.rels", REL_MIME)],
+    ],
+)
+def test_invalid_relationship_declarations_still_rejected(workbook, entries):
+    workbook.write_bytes(with_overrides(workbook, entries))
+    with pytest.raises(IngestError, match="xlsx_type"):
+        inspect_path(workbook)
+
+
+CORE_PACKAGE = (
+    b"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties"
+)
+CORE_OOXML = CORE_PACKAGE.replace(b"/package/", b"/officedocument/")
+
+
+@pytest.mark.parametrize("core", [CORE_PACKAGE, CORE_OOXML])
+def test_calc_relationship_variants_with_explicit_types(workbook, core):
+    before = prepare_pair(profile(), workbook, workbook, show_values=True)
+    workbook.write_bytes(with_overrides(workbook, [(name, REL_MIME) for name in REL_PARTS]))
+
+    def calc_rels(data):
+        assert data.count(CORE_PACKAGE) == 1
+        return data.replace(CORE_PACKAGE, core)
+
+    workbook.write_bytes(rewrite(workbook, {"_rels/.rels": calc_rels}))
+    after = prepare_pair(profile(), workbook, workbook, show_values=True)
+    for side in ("left", "right"):
+        assert after[side]["preview"] == before[side]["preview"]
+
+
+@pytest.mark.parametrize(
+    ("original", "replacement"),
+    [
+        (CORE_PACKAGE, CORE_OOXML + b"-extra"),
+        (CORE_PACKAGE, CORE_OOXML.replace(b"officedocument", b"officeDocument")),
+        (CORE_PACKAGE, CORE_OOXML.replace(b"http:", b"https:")),
+        (CORE_PACKAGE, CORE_OOXML + b'" TargetMode="External'),
+        (
+            b"http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties",
+            CORE_OOXML,
+        ),
+        (
+            b"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
+            CORE_OOXML,
+        ),
+    ],
+)
+def test_calc_core_relationship_is_exact_and_scoped(workbook, original, replacement):
+    def invalid(data):
+        assert data.count(original) == 1
+        return data.replace(original, replacement)
+
+    workbook.write_bytes(rewrite(workbook, {"_rels/.rels": invalid}))
+    with pytest.raises(IngestError, match="xlsx_relationship"):
+        inspect_path(workbook)

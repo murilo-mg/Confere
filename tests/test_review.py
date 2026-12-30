@@ -348,3 +348,13 @@ def test_export_snapshot_and_concurrency(comparison, store, monkeypatch):
             assert result.content == b"synthetic"
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("char", ["\ufffe", "\uffff", "\u0001"])
+def test_unexportable_note_never_blocks_later_download(client, store, char):
+    url = "/api/results/r000002/review"
+    body = {"decision": "investigate", "note": "Verificar" + char, "expected_review_id": None}
+    response = client.post(url, headers=POST, json=body)
+    assert response.status_code == 422
+    assert store.events() == ()
+    assert client.get("/api/export", headers=HEADERS).status_code == 200

@@ -2,12 +2,29 @@
 
 Assistente administrativo para consolidar planilhas e documentos, calcular valores e identificar divergências com origem verificável.
 
+## Primeira conferência
+
+Na raiz do projeto, em Linux com uv, use o exemplo de pedidos.
+
+```bash
+uv run --locked python -m confere iniciar --demo pedidos_notas
+```
+
+Abra o endereço completo do terminal no mesmo computador. Valide as fontes,
+confira as colunas usadas, confirme as regras e execute. Abra a revisão e
+procure a chave `002`. O valor cobrado supera o previsto em 25,00.
+Registre uma decisão, exporte o XLSX e encerre com Ctrl+C.
+
+Para escolher arquivos, usar outro perfil ou reabrir uma sessão salva, execute
+`uv run --locked python -m confere iniciar` em ambiente gráfico com Tk.
+O [manual](docs/MANUAL.md) traz o segundo exemplo e a verificação local.
+
 ## Ideia
 
 O Confere ajuda uma pessoa a conferir arquivos recorrentes, como uma relação de pedidos e uma relação de notas ou pagamentos. Ele organiza colunas diferentes, aplica regras de comparação, separa divergências e mostra de onde veio cada valor. O usuário revisa os casos incertos antes de exportar o resultado.
 
-**Estado:** desenvolvimento inicial (0.1.0). Fundação, ingestão tabular CSV/XLSX e motor local de comparação 1:1
-com valores exatos e manifesto verificável. Interface local de revisão e exportação XLSX já disponíveis. Upload, interface
+**Estado** — 0.2.0, piloto local com dados fictícios. Fundação, ingestão tabular CSV/XLSX e motor local de comparação 1:1
+com valores exatos e manifesto verificável. Bancada local de preparação, comparação isolada, revisão e exportação XLSX disponíveis. Upload, interface
 remota e piloto privado pela internet ainda não estão implementados.
 
 ## Hipótese de primeiro recorte
@@ -75,6 +92,25 @@ O motor tem teto próprio de 20 mil registros **somados**, 100 mil
 valores mapeados e 16 MiB de manifesto. A escrita não substitui outro arquivo.
 Ainda não existe interface de upload ou conferência pela internet.
 
+## Bancada local de conferência (Dias 5 e 6)
+
+```bash
+uv run --locked python -m confere workbench \
+  --profile examples/pedidos_notas/profile.json \
+  --left examples/pedidos_notas/pedidos.csv \
+  --right examples/pedidos_notas/notas.csv
+```
+
+Abra o endereço com token do terminal. Valide fontes e regras, confirme,
+execute e revise. Não há upload de arquivos no browser. Por padrão a execução
+é temporária; `--keep` conserva um resultado local validado, elegível para
+limpeza após 24h na próxima abertura de workbench/runs.
+`python -m confere runs` lista IDs; `workbench --resume ID` reabre e
+`runs --delete ID` exclui uma execução gerenciada. Use os comandos com uv.
+**Somente Linux/local; não exponha à rede.** Consulte o
+[Dia 5](docs/DIA_5.md), [Dia 6](docs/DIA_6.md) e
+[evidências](docs/REVISAO_DIAS_5_6.md). Veja também o [fechamento do Dia 7](docs/DIA_7.md).
+
 ## Abrir a interface local de revisão (Dia 4)
 
 ```bash
@@ -96,7 +132,7 @@ de evidências, decisões com histórico e exportação XLSX. O banco guarda
 eventos separados da classificação original, vinculados ao hash exato do
 manifesto. Não há autenticação multiusuário ou upload. **Não exponha o
 servidor, o token ou o diretório de dados à rede.** A UI de revisão é servida
-somente pelo comando `review`, com bind loopback. Ctrl+C encerra a sessão.
+pelos comandos `review` e `workbench`, com bind loopback. Ctrl+C encerra a sessão.
 
 ## Documentação
 
@@ -111,7 +147,9 @@ somente pelo comando `review`, com bind loopback. Ctrl+C encerra a sessão.
 - [Dia 4: interface de revisão, histórico e exportação](docs/DIA_4.md)
 - [Pesquisa de interface e segurança do Dia 4](docs/PESQUISA_DIA_4.md)
 - [Revisão do Dia 4](docs/REVISAO_DIA_4.md)
-- [Dia 5: plano preliminar](docs/DIA_5.md)
+- [Dia 5 — bancada local](docs/DIA_5.md)
+- [Dia 6 — operação e recuperação](docs/DIA_6.md)
+- [Dia 7 — entrega, pesquisa e roteiro de aceite](docs/DIA_7.md)
 - [Manual de desenvolvimento](docs/MANUAL.md)
 - [Histórico de mudanças](CHANGELOG.md)
 - [Pesquisa aplicada do Dia 1](docs/PESQUISA_DIA_1.md)
@@ -127,7 +165,7 @@ somente pelo comando `review`, com bind loopback. Ctrl+C encerra a sessão.
 
 1. Um valor calculado deve ter regra e origem verificáveis.
 2. Registros ambíguos ficam pendentes de revisão; não se transformam em correspondências automáticas.
-3. A IA ajuda a entender a intenção e o formato das planilhas. Cálculos e comparações passam por um motor determinístico.
+3. A IA é uma hipótese futura para sugerir mapeamentos. Cálculos e comparações passam por um motor determinístico.
 4. Os arquivos originais não são alterados.
 5. A primeira versão usa dados sintéticos ou anonimizados até as regras de privacidade e o ambiente de uso estarem claros.
 

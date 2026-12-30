@@ -4,7 +4,7 @@ import zipfile
 import zlib
 from collections import Counter
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,6 +26,17 @@ from confere.ingest.model import BLANK, Decoded, IngestError, InputRow, SheetInf
 from confere.ingest.normalize import normalize_field, normalize_key
 from confere.ingest.source import Snapshot, snapshot, verify_original
 from confere.ingest.xlsx_reader import XlsxBook
+
+
+@contextmanager
+def _source_context(side: str):
+    """Transporta apenas a posição do erro, sem dados ou caminhos do operador."""
+    try:
+        yield
+    except IngestError as exc:
+        if exc.side is None:
+            exc.side = side
+        raise
 
 
 @contextmanager
@@ -224,12 +235,20 @@ class PreparedRegion:
             raw = found.cells.get(index, BLANK)
             if raw.kind is not RawKind.TEXT or not (raw.text or "").strip():
                 raise IngestError(
-                    "header_invalid", "cabeçalho vazio ou não textual", row=found.number
+                    "header_invalid",
+                    "cabeçalho vazio ou não textual",
+                    row=found.number,
+                    column=index,
                 )
         for mapping in (*self.profile.keys, *self.profile.comparisons):
             column = mapping.right if self.right else mapping.left
             if found.cells[column.index].text != column.header:
-                raise IngestError("header_changed", "cabeçalho difere do perfil", row=found.number)
+                raise IngestError(
+                    "header_changed",
+                    "cabeçalho difere do perfil",
+                    row=found.number,
+                    column=column.index,
+                )
         return found.width
 
     def _row(self, row: InputRow) -> PreparedRow:
@@ -281,6 +300,10 @@ class PreparedRegion:
         return PreparedRow(record, tuple(cells.values()), keys, fields)
 
     def rows(self) -> Iterator[PreparedRow]:
+        with _source_context(self.item.source.source_id):
+            yield from self._rows()
+
+    def _rows(self) -> Iterator[PreparedRow]:
         if self.started:
             raise IngestError("region_consumed", "região de preparação é de passagem única")
         self.started = True
@@ -331,17 +354,24 @@ def open_pair(
     """O consumidor deve terminar as duas iterações antes de publicar resultados."""
     limits = limits or Limits.from_env()
     profile = Profile.model_validate(profile)
-    a = snapshot(left_path, "left", limits)
-    b = snapshot(right_path, "right", limits)
-    if a.source.format != profile.left.format or b.source.format != profile.right.format:
-        raise IngestError("format_mismatch", "fonte incompatível com o perfil")
-    with (
-        _open_table(a, profile.left.csv, limits) as table_a,
-        _open_table(b, profile.right.csv, limits) as table_b,
-    ):
+
+    def load(path, side):
+        with _source_context(side):
+            item = snapshot(path, side, limits)
+            if item.source.format != getattr(profile, side).format:
+                raise IngestError("format_mismatch", "fonte incompatível com o perfil")
+            return item
+
+    a = load(left_path, "left")
+    b = load(right_path, "right")
+    with ExitStack() as tables:
         budget = _MappingBudget(limits.max_mapped_chars_per_run)
-        left = PreparedRegion(a, table_a, profile, False, limits, budget)
-        right = PreparedRegion(b, table_b, profile, True, limits, budget)
+        with _source_context("left"):
+            table_a = tables.enter_context(_open_table(a, profile.left.csv, limits))
+            left = PreparedRegion(a, table_a, profile, False, limits, budget)
+        with _source_context("right"):
+            table_b = tables.enter_context(_open_table(b, profile.right.csv, limits))
+            right = PreparedRegion(b, table_b, profile, True, limits, budget)
         try:
             limits.validate_region(
                 rows_left=left.count,
@@ -360,8 +390,9 @@ def open_pair(
             raise IngestError(
                 "incomplete_read", "as duas regiões precisam ser consumidas integralmente"
             )
-    verify_original(a, limits)
-    verify_original(b, limits)
+    for item in (a, b):
+        with _source_context(item.source.source_id):
+            verify_original(item, limits)
 
 
 def _summarize(region: PreparedRegion, preview: int, show_values: bool) -> dict:

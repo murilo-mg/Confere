@@ -10,8 +10,12 @@ from confere.domain.contracts import RawKind
 class IngestError(ValueError):
     """Falha de ingestão identificável sem copiar conteúdo do documento."""
 
-    def __init__(self, code: str, message: str, *, row: int | None = None):
+    def __init__(
+        self, code: str, message: str, *, row: int | None = None, column: int | None = None
+    ):
         self.code = code
+        self.side: str | None = None
+        self.column = column
         self.row = row
         super().__init__(f"{code}: {message}" + (f" (linha {row})" if row is not None else ""))
 

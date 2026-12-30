@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 0.2.0 — Dia 7, 29/12/2026
+
+- Lançador opcional em Tk, exemplos sem janela e histórico com datas locais.
+- A bancada diferencia colunas usadas e ignoradas, exige confirmação extra
+  para conteúdos iguais e mostra posições em erros estruturais.
+- Recusa de notas incompatíveis com XML antes de gravar a revisão.
+- Retorno de foco após atualizar a tabela, testes de retomada com XLSX,
+  verificação local e automação gráfica no CI. Escopo de piloto local.
+
 ## 0.1.0 — desenvolvimento, 21/12/2026
 
 ### Dia 1: fundação
@@ -52,3 +61,20 @@
 
 Sem implantação, autenticação multiusuário, upload ou piloto remoto. O núcleo
 já realiza conferências locais nos formatos tabulares suportados.
+
+### Dias 5 e 6 — 29/12/2026: bancada e operação local
+- Comando workbench, tela de prévia sem valores, confirmação e hashes de
+  perfil/fontes, processo de preparação e comparação limitado e cancelável.
+- Sessão local integrada à revisão/exportação dos dias anteriores,
+  armazenamento privado dedicado, lock, retenção opt-in, retomada e limpeza.
+- Novo comando runs, limites adicionais SQLite, testes de segurança/lifecycle
+  e benchmark sintético CSV/XLSX. Documentação e gates do piloto.
+- Sem upload remoto, autenticação multiusuário, deploy, ou dependência nova.
+
+### Revisão dos Dias 5 e 6
+- Corrige o aviso de retenção, vincula banco e prévia à execução, detecta
+  histórico trocado e conserva o erro original quando falta espaço.
+- Mantém limites locais mais restritivos, separa o erro de retenção de uma
+  execução das demais e rejeita IDs vazios.
+- Reforça a verificação do relatório baixado, acrescenta 13 regressões e
+  documenta o plano de validação do Dia 7.
