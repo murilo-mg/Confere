@@ -50,21 +50,27 @@ function step(n) {
 $("help").onclick = () => $("guide").showModal();
 $("logout").hidden = !document.querySelector('meta[name="session"]');
 function ready() {
-  $("next").disabled = !sources.every((s) => s.file && !s.loading);
+  $("next").disabled = !sources.every((s) => s.file && s.data && !s.loading);
 }
 for (const side of ["A", "B"]) {
   const card = $("file").content.firstElementChild.cloneNode(true);
   $("sources").append(card);
   card.querySelector("strong").textContent = "Arquivo " + side;
   const [input, header] = card.querySelectorAll("input"),
-    sep = card.querySelector("select"),
+    sep = card.querySelector(".separator"),
+    sheet = card.querySelector(".sheet"),
     drop = card.querySelector(".drop");
-  const s = { header, sep, card };
+  const s = { header, sep, sheet, card };
   sources.push(s);
   input.setAttribute("aria-label", "Arquivo " + side);
   s.pick = async (file) => {
     message();
     s.file = null;
+    s.data = null;
+    s.book = null;
+    s.sheetName = "";
+    sheet.replaceChildren();
+    sheet.parentElement.hidden = true;
     s.loading = true;
     ready();
     s.task = Symbol();
@@ -84,16 +90,33 @@ for (const side of ["A", "B"]) {
       );
       const buffer = await file.arrayBuffer(),
         excel = /\.xlsx$/i.test(file.name);
-      const data = excel
+      const parsed = excel
         ? await xlsx(buffer)
         : new TextDecoder("utf-8", { fatal: true }).decode(buffer);
       if (task !== s.task) return;
-      Object.assign(s, { data, excel, file, buffer });
+      Object.assign(s, {
+        data: excel ? null : parsed,
+        book: excel ? parsed : null,
+        excel,
+        file,
+        buffer,
+      });
       label.textContent = file.name;
       hint.textContent = "Clique para trocar";
       card.querySelector(".actions").hidden = false;
       sep.parentElement.hidden = excel;
       header.value = 1;
+      if (excel) {
+        sheet.parentElement.hidden = false;
+        option(sheet, "Selecione uma aba", "");
+        parsed.sheets.forEach((name, index) =>
+          option(sheet, name, String(index)),
+        );
+        if (parsed.sheets.length === 1) {
+          sheet.value = "0";
+          sheet.onchange();
+        } else hint.textContent = "Escolha a aba de dados abaixo";
+      }
       if (!excel) {
         const first = data.split(/\r?\n/, 1)[0];
         sep.value = first.includes(";")
@@ -120,6 +143,22 @@ for (const side of ["A", "B"]) {
         ready();
       }
     }
+  };
+  sheet.onchange = () => {
+    message();
+    s.data = null;
+    s.sheetName = "";
+    if (sheet.value !== "") {
+      try {
+        s.data = s.book.read(Number(sheet.value));
+        s.sheetName = sheet.options[sheet.selectedIndex].text;
+        header.value = 1;
+        card.querySelector("small").textContent = "Aba: " + s.sheetName;
+      } catch (e) {
+        message("Arquivo " + side + " · " + e.message);
+      }
+    }
+    ready();
   };
   input.onchange = () => {
     if (input.files[0]) s.pick(input.files[0]);
@@ -207,6 +246,7 @@ function prepare(profile) {
         "AB"[i] +
           " · " +
           sources[i].file.name +
+          (sources[i].sheetName ? " / " + sources[i].sheetName : "") +
           " · " +
           t.records.length +
           " registros",
@@ -365,6 +405,7 @@ function openGroup(g) {
         "AB"[s] +
           " · " +
           sources[s].file.name +
+          (sources[s].sheetName ? " / " + sources[s].sheetName : "") +
           " · " +
           set.length +
           " registro(s)",
@@ -414,6 +455,7 @@ function* exportRows() {
     "Fonte",
     "Arquivo",
     "Registro",
+    "Aba",
     ...rules.map((r) => title(r) + " (" + (types[r.type] || "Chave") + ")"),
     ...fields.map(
       (r) => "B − A · " + title(r) + (r.type === "decimal" ? " ±" + r.tol : ""),
@@ -431,6 +473,7 @@ function* exportRows() {
           "AB"[s],
           sources[s].file.name,
           row.n,
+          sources[s].sheetName,
           ...rules.map((r) => display(row.values[r.cols[s]])),
           ...fields.map((_, j) => g.details[j]?.diff ?? ""),
         ];

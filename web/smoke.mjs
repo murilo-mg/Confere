@@ -145,6 +145,107 @@ with open(sys.argv[1],"rb") as f:
     assert.deepEqual(errors, []);
     console.log("Chromium privado OK", scenario);
   }
+  // Workbook with multiple visible worksheets, non-active filter and numeric cells.
+  execFileSync("python", [
+    "-c",
+    `
+from openpyxl import Workbook
+from openpyxl.worksheet.filters import FilterColumn, Filters
+from pathlib import Path
+base=Path("data/examples")
+for name,size in [("multi-a",4),("multi-b",4),("multi-large",990)]:
+    book=Workbook()
+    summary=book.active
+    summary.title="Resumo"
+    summary.merge_cells("A1:B1")
+    summary["A2"]="=1+1"
+    sheet=book.create_sheet("Pedidos" if name!="multi-b" else "Notas Fiscais")
+    sheet.append(["Pedido","Fornecedor","Quantidade","Valor"])
+    for n in range(1,size+1):
+        sheet.append([str(n).zfill(4),"Exemplo",n, n*100+(25 if name=="multi-b" and n==2 else 0)])
+    sheet.auto_filter.ref=sheet.dimensions
+    hidden=book.create_sheet("Oculta")
+    hidden.sheet_state="hidden"
+    filtered=book.create_sheet("Filtro ativo")
+    filtered.append(["Código","Valor"])
+    filtered.append(["001",1])
+    filtered.auto_filter.ref=filtered.dimensions
+    filtered.auto_filter.filterColumn.append(FilterColumn(colId=0,filters=Filters(filter=["001"])))
+    book.save(base/(name+".xlsx"))
+`,
+  ]);
+  await page.goto(origin);
+  const fileInputs = page.locator("input[type=file]");
+  const sheetChoices = page.locator("select.sheet");
+  await fileInputs.nth(0).setInputFiles("data/examples/multi-a.xlsx");
+  await fileInputs.nth(1).setInputFiles("data/examples/multi-b.xlsx");
+  await sheetChoices
+    .nth(0)
+    .locator("option")
+    .filter({ hasText: "Filtro ativo" })
+    .waitFor({ state: "attached" });
+  assert.equal(await page.locator("#next").isEnabled(), false);
+  assert.equal(
+    await sheetChoices
+      .nth(0)
+      .locator("option")
+      .allTextContents()
+      .then((v) => v.includes("Oculta")),
+    false,
+  );
+  await sheetChoices.nth(0).selectOption({ label: "Resumo" });
+  assert.equal(await page.locator("#next").isEnabled(), false);
+  assert.match(await page.locator("#error").innerText(), /fórmulas/);
+  await sheetChoices.nth(0).selectOption({ label: "Filtro ativo" });
+  assert.equal(await page.locator("#next").isEnabled(), false);
+  assert.match(await page.locator("#error").innerText(), /filtros ativos/);
+  await sheetChoices.nth(0).selectOption({ label: "Pedidos" });
+  await sheetChoices.nth(1).selectOption({ label: "Notas Fiscais" });
+  await click("#next");
+  assert.match(
+    await page.locator("#summary").innerText(),
+    /Pedidos · 4 registros/,
+  );
+  await page
+    .locator("#mapping .rule")
+    .nth(1)
+    .locator("select")
+    .nth(0)
+    .selectOption("text");
+  await click("#field");
+  await page
+    .locator("#mapping .rule")
+    .nth(2)
+    .locator("select")
+    .nth(0)
+    .selectOption("decimal");
+  await click("#field");
+  await page
+    .locator("#mapping .rule")
+    .nth(3)
+    .locator("select")
+    .nth(0)
+    .selectOption("decimal");
+  await click("#confirm");
+  await click("#compare");
+  assert.equal(await page.locator("#list .matched").count(), 3);
+  assert.equal(await page.locator("#list .divergent").count(), 1);
+  await page.locator("#list .divergent button").click();
+  assert.match(await page.locator("#evidence").innerText(), /B − A = 25/);
+  await click("#cancel");
+  await page.goto(origin);
+  await fileInputs.nth(0).setInputFiles("data/examples/multi-large.xlsx");
+  await fileInputs.nth(1).setInputFiles("data/examples/multi-b.xlsx");
+  await sheetChoices.nth(0).selectOption({ label: "Pedidos" });
+  await sheetChoices.nth(1).selectOption({ label: "Notas Fiscais" });
+  await click("#next");
+  assert.match(
+    await page.locator("#summary").innerText(),
+    /Pedidos · 990 registros/,
+  );
+  console.log(
+    "XLSX OK — seleção de aba, filtros, aba oculta, valores numéricos e 990 registros.",
+  );
   await click("#logout button");
   await page.locator("#codigo").waitFor();
   assert.equal((await page.request.get(origin + "/app.mjs")).status(), 401);

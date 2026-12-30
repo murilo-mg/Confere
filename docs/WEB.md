@@ -29,9 +29,10 @@ cópias baixadas. A decisão humana fica separada do resultado calculado.
   uma coluna. Linhas totalmente vazias são ignoradas.
 - CSV em UTF-8 com vírgula, ponto e vírgula ou tabulação. Aspas duplas
   protegem separadores e quebras de linha. A posição é o registro lógico.
-- XLSX simples de uma aba visível, ZIP com até 128 entradas e 16 MiB
-  descompactados no total. Use valores, sem fórmulas, mesclagens, filtros,
-  links ou linhas ocultas. Formatos complexos podem ser recusados.
+- XLSX com seleção de uma aba visível por arquivo, ZIP com até 128 entradas e 16 MiB
+  descompactados no total. Na aba selecionada, use valores, sem fórmulas,
+  mesclagens, filtros ativos, links ou linhas ocultas. Filtros sem critérios
+  são aceitos. Abas auxiliares não participam da comparação. Formatos complexos podem ser recusados.
 - A chave deve ser textual, com até 180 caracteres por parte. Um número
   exibido pelo Excel com zeros à esquerda não é uma chave textual.
   Preserve códigos como texto já na origem.

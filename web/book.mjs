@@ -96,27 +96,68 @@ const on = (x) => x === "1" || x === "true";
 export async function xlsx(buffer) {
   const files = await unpack(buffer);
   const workbook = xml(files.get("xl/workbook.xml"));
-  const sheets = all(workbook, "sheet");
-  check(
-    sheets.length === 1 &&
-      (!sheets[0].hasAttribute("state") ||
-        sheets[0].getAttribute("state") === "visible"),
-    "Use um arquivo com uma única aba visível.",
-  );
   check(
     !all(workbook, "workbookPr").some((p) => on(p.getAttribute("date1904"))),
     bad,
   );
-  const names = [...files.keys()].filter((p) =>
-    /^xl\/worksheets\/sheet\d+\.xml$/.test(p),
-  );
-  check(names.length === 1, bad);
-  const sheet = xml(files.get(names[0]));
+  const rels = xml(files.get("xl/_rels/workbook.xml.rels"));
+  const links = all(rels, "Relationship");
+  const sheets = all(workbook, "sheet")
+    .filter(
+      (s) => !s.hasAttribute("state") || s.getAttribute("state") === "visible",
+    )
+    .map((s) => {
+      const id = s.getAttributeNS(
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+        "id",
+      );
+      const found = links.filter((r) => r.getAttribute("Id") === id);
+      check(id && found.length === 1, bad);
+      const r = found[0];
+      const target = r.getAttribute("Target") || "";
+      if (
+        r.getAttribute("Type") !==
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"
+      )
+        return null;
+      const path = target.startsWith("/") ? target.slice(1) : "xl/" + target;
+      check(
+        !r.hasAttribute("TargetMode") &&
+          /^xl\/worksheets\/[\w.-]+\.xml$/.test(path) &&
+          files.has(path),
+        bad,
+      );
+      return { name: s.getAttribute("name"), path };
+    })
+    .filter(Boolean);
   check(
-    !["f", "mergeCell", "autoFilter", "hyperlink"].some(
+    sheets.length > 0 &&
+      sheets.length <= 64 &&
+      sheets.every((s) => s.name) &&
+      new Set(sheets.map((s) => s.name)).size === sheets.length,
+    "Nenhuma aba de dados visível ou nomes de abas inválidos.",
+  );
+  return {
+    sheets: sheets.map((s) => s.name),
+    read(index) {
+      check(
+        Number.isInteger(index) && sheets[index],
+        "Selecione uma aba de dados.",
+      );
+      return readSheet(files, sheets[index].path);
+    },
+  };
+}
+function readSheet(files, path) {
+  const sheet = xml(files.get(path));
+  check(sheet.documentElement.localName === "worksheet", bad);
+  check(
+    !["f", "mergeCell", "filterColumn", "hyperlink"].some(
       (k) => all(sheet, k).length,
-    ) && !all(sheet, "col").some((c) => on(c.getAttribute("hidden"))),
-    "Remova fórmulas, células mescladas, filtros, links e colunas ocultas.",
+    ) &&
+      !all(sheet, "sheetPr").some((p) => on(p.getAttribute("filterMode"))) &&
+      !all(sheet, "col").some((c) => on(c.getAttribute("hidden"))),
+    "Na aba escolhida, remova fórmulas, células mescladas, filtros ativos, links e colunas ocultas.",
   );
   const shared = files.has("xl/sharedStrings.xml")
     ? all(xml(files.get("xl/sharedStrings.xml")), "si").map(string)
